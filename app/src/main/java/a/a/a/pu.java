@@ -45,13 +45,13 @@ import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.Objects;
 
 import pro.sketchware.R;
 import pro.sketchware.activities.importicon.ImportIconActivity;
 import pro.sketchware.databinding.FrManageImageListBinding;
 import pro.sketchware.databinding.ManageImageListItemBinding;
 import pro.sketchware.utility.FilePathUtil;
+import pro.sketchware.utility.SafeImageUtils;
 import pro.sketchware.utility.SvgUtils;
 
 public class pu extends qA {
@@ -207,11 +207,16 @@ public class pu extends qA {
                         // convert the svg to vectors
                         String svgPath = fpu.getSvgFullPath(sc_id, image.resName);
                         copyFile(path, svgPath);
-                        String colorHex = (String) colorMap.get(index).get("colorHex");
+                        Map<String, Object> colorInfo = colorMap.get(index);
+                        String colorHex = colorInfo != null ? (String) colorInfo.get("colorHex") : null;
                         colorHex = (colorHex != null) ? colorHex : "#FFFFFF";
                         svgUtils.convert(svgPath, projectImagesDirectory, colorHex);
                     } else {
-                        iB.a(path, image.isNinePatch() ? str + ".9.png" : str + ".png", image.rotate, image.flipHorizontal, image.flipVertical);
+                        if (image.isNinePatch()) {
+                            iB.a(path, str + ".9.png", image.rotate, image.flipHorizontal, image.flipVertical);
+                        } else {
+                            SafeImageUtils.writeTransformedPng(path, str + ".png", image.rotate, image.flipHorizontal, image.flipVertical);
+                        }
                     }
                 } catch (Exception e) {
                     e.printStackTrace();
@@ -483,8 +488,10 @@ public class pu extends qA {
             holder.binding.chkSelect.setChecked(image.isSelected);
             holder.binding.tvImageName.setText(image.resName);
 
-            if (colorMap.get(position) != null) {
-                int color = Objects.requireNonNullElse((int) colorMap.get(position).get("color"), 0xFFFFFFFF);
+            Map<String, Object> colorInfo = colorMap.get(position);
+            if (colorInfo != null) {
+                Object colorValue = colorInfo.get("color");
+                int color = colorValue instanceof Integer ? (int) colorValue : 0xFFFFFFFF;
                 Log.d("Applying filter to " + position, String.valueOf(color));
                 holder.binding.img.setColorFilter(color, PorterDuff.Mode.SRC_IN);
             } else {

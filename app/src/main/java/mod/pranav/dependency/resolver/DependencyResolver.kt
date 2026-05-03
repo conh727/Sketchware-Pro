@@ -22,8 +22,12 @@ import java.io.File
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.Paths
+import java.nio.file.StandardCopyOption
 import java.util.regex.Pattern
+import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
+import java.util.zip.ZipInputStream
+import java.util.zip.ZipOutputStream
 import kotlin.io.path.readText
 import kotlin.io.path.writeText
 
@@ -141,27 +145,19 @@ class DependencyResolver(
 
         if (dependency.extension == "aar") {
             callback.unzipping(dependency)
+            val dependencyDirectory = Paths.get(downloadPath, "${dependency.artifactId}-v${dependency.version}")
             unzip(
-                Paths.get(
-                    downloadPath,
-                    "${dependency.artifactId}-v${dependency.version}",
-                    "classes.aar"
-                )
+                dependencyDirectory.resolve("classes.aar")
             )
+            normalizeAarDirectory(dependencyDirectory)
             Files.delete(
-                Paths.get(
-                    downloadPath,
-                    "${dependency.artifactId}-v${dependency.version}",
-                    "classes.aar"
-                )
+                dependencyDirectory.resolve("classes.aar")
             )
             val packageName = findPackageName(
-                Paths.get(downloadPath, "${dependency.artifactId}-v${dependency.version}")
-                    .toAbsolutePath().toString(),
+                dependencyDirectory.toAbsolutePath().toString(),
                 dependency.groupId
             )
-            Paths.get(downloadPath, "${dependency.artifactId}-v${dependency.version}", "config")
-                .writeText(packageName)
+            dependencyDirectory.resolve("config").writeText(packageName)
         }
 
         val jar = Paths.get(
@@ -210,6 +206,7 @@ class DependencyResolver(
             if (dep.extension == "aar") {
                 callback.unzipping(dep)
                 unzip(path)
+                normalizeAarDirectory(path.parent)
                 Files.delete(path)
                 val packageName =
                     findPackageName(path.parent.toAbsolutePath().toString(), dep.groupId)
@@ -278,6 +275,89 @@ class DependencyResolver(
         }
     }
 
+    private fun normalizeAarDirectory(directory: Path) {
+        mergeEmbeddedJars(directory)
+        normalizeConsumerProguardRules(directory)
+    }
+
+    private fun mergeEmbeddedJars(directory: Path) {
+        val classesJar = directory.resolve("classes.jar")
+        val libsDirectory = directory.resolve("libs")
+        val embeddedJars = if (Files.isDirectory(libsDirectory)) {
+            val jars = mutableListOf<Path>()
+            val stream = Files.list(libsDirectory)
+            try {
+                stream.filter { Files.isRegularFile(it) && it.fileName.toString().endsWith(".jar") }
+                    .forEach { jars.add(it) }
+            } finally {
+                stream.close()
+            }
+            jars.sorted()
+        } else {
+            emptyList()
+        }
+
+        if (embeddedJars.isEmpty()) {
+            return
+        }
+
+        val mergedJar = directory.resolve("classes-merged.jar")
+        val addedEntries = linkedSetOf<String>()
+        ZipOutputStream(Files.newOutputStream(mergedJar)).use { output ->
+            if (Files.isRegularFile(classesJar)) {
+                copyJarEntries(classesJar, output, addedEntries)
+            }
+            embeddedJars.forEach { jar ->
+                copyJarEntries(jar, output, addedEntries)
+            }
+        }
+        Files.move(mergedJar, classesJar, StandardCopyOption.REPLACE_EXISTING)
+    }
+
+    private fun copyJarEntries(jar: Path, output: ZipOutputStream, addedEntries: MutableSet<String>) {
+        ZipInputStream(Files.newInputStream(jar)).use { input ->
+            var entry = input.nextEntry
+            while (entry != null) {
+                val name = entry.name
+                if (!entry.isDirectory && !isIgnoredJarEntry(name) && addedEntries.add(name)) {
+                    output.putNextEntry(ZipEntry(name))
+                    input.copyTo(output)
+                    output.closeEntry()
+                }
+                input.closeEntry()
+                entry = input.nextEntry
+            }
+        }
+    }
+
+    private fun isIgnoredJarEntry(name: String): Boolean {
+        val upperName = name.uppercase()
+        return upperName == "META-INF/MANIFEST.MF"
+                || upperName.endsWith(".RSA")
+                || upperName.endsWith(".DSA")
+                || upperName.endsWith(".EC")
+                || upperName.endsWith(".SF")
+    }
+
+    private fun normalizeConsumerProguardRules(directory: Path) {
+        val consumerRules = directory.resolve("consumer-proguard-rules.pro")
+        if (Files.notExists(consumerRules)) {
+            return
+        }
+
+        val proguardRules = directory.resolve("proguard.txt")
+        if (Files.notExists(proguardRules)) {
+            Files.copy(consumerRules, proguardRules)
+            return
+        }
+
+        val existing = proguardRules.readText()
+        val incoming = consumerRules.readText().trim()
+        if (incoming.isNotEmpty() && !existing.contains(incoming)) {
+            proguardRules.writeText(existing.trimEnd() + "\n" + incoming + "\n")
+        }
+    }
+
     private fun compileJar(jarFile: Path, jars: List<Path>, libraryJars: List<Path>) {
         Files.createDirectories(jarFile.parent)
         val command = D8Command.builder().setIntermediate(true).setMode(CompilationMode.RELEASE)
@@ -285,6 +365,7 @@ class DependencyResolver(
                 .setOutput(jarFile.parent, OutputMode.DexIndexed).build()
         val executor = DevicePerformancePolicy.createBuildExecutor(null, "dependency-d8")
         try {
+            DevicePerformancePolicy.requestGcBeforeHeavyBuild(null, "dependency-d8")
             D8.run(command, executor)
         } finally {
             executor.shutdown()

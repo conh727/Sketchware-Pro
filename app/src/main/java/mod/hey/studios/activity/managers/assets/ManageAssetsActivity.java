@@ -29,6 +29,9 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import dev.pranav.filepicker.FilePickerCallback;
 import dev.pranav.filepicker.FilePickerDialogFragment;
@@ -52,6 +55,8 @@ public class ManageAssetsActivity extends BaseAppCompatActivity {
     private FilePathUtil fpu;
     private AssetsAdapter assetsAdapter;
     private String sc_id;
+    private final ExecutorService fileScanExecutor = Executors.newSingleThreadExecutor();
+    private final AtomicInteger refreshGeneration = new AtomicInteger();
 
     private ManageFileBinding binding;
 
@@ -68,6 +73,9 @@ public class ManageAssetsActivity extends BaseAppCompatActivity {
 
         fpu = new FilePathUtil();
         current_path = Uri.parse(fpu.getPathAssets(sc_id)).getPath();
+        assetsAdapter = new AssetsAdapter();
+        assetsAdapter.setHasStableIds(true);
+        binding.filesListRecyclerView.setAdapter(assetsAdapter);
 
         refresh();
     }
@@ -170,13 +178,17 @@ public class ManageAssetsActivity extends BaseAppCompatActivity {
         FilePickerCallback callback = new FilePickerCallback() {
             @Override
             public void onFilesSelected(@NotNull List<? extends File> files) {
+                boolean importedAny = false;
                 for (File file : files) {
                     try {
                         FileUtil.copyDirectory(file, new File(current_path, file.getName()));
-                        refresh();
+                        importedAny = true;
                     } catch (IOException e) {
                         SketchwareUtil.toastError("Couldn't import file! [" + e.getMessage() + "]");
                     }
+                }
+                if (importedAny) {
+                    refresh();
                 }
             }
         };
@@ -229,20 +241,33 @@ public class ManageAssetsActivity extends BaseAppCompatActivity {
     private void refresh() {
         if (!FileUtil.isExistFile(fpu.getPathAssets(sc_id))) {
             FileUtil.makeDir(fpu.getPathAssets(sc_id));
-            refresh();
         }
 
-        currentTree.clear();
-        FileUtil.listDir(current_path, currentTree);
-        Helper.sortPaths(currentTree);
+        int generation = refreshGeneration.incrementAndGet();
+        String pathSnapshot = current_path;
 
-        assetsAdapter = new AssetsAdapter();
-        binding.filesListRecyclerView.setAdapter(assetsAdapter);
-        if (currentTree.isEmpty()) {
-            binding.noContentLayout.setVisibility(View.VISIBLE);
-        } else {
-            binding.noContentLayout.setVisibility(View.GONE);
-        }
+        fileScanExecutor.execute(() -> {
+            ArrayList<String> files = new ArrayList<>();
+            FileUtil.listDir(pathSnapshot, files);
+            Helper.sortPaths(files);
+
+            runOnUiThread(() -> {
+                if (generation != refreshGeneration.get() || !Objects.equals(pathSnapshot, current_path)) {
+                    return;
+                }
+
+                currentTree.clear();
+                currentTree.addAll(files);
+                assetsAdapter.notifyDataSetChanged();
+                binding.noContentLayout.setVisibility(currentTree.isEmpty() ? View.VISIBLE : View.GONE);
+            });
+        });
+    }
+
+    @Override
+    public void onDestroy() {
+        fileScanExecutor.shutdownNow();
+        super.onDestroy();
     }
 
     public class AssetsAdapter extends RecyclerView.Adapter<AssetsAdapter.AssetsViewHolder> {
@@ -271,11 +296,15 @@ public class ManageAssetsActivity extends BaseAppCompatActivity {
 
             binding.title.setText(getFileName(position));
             binding.getRoot().setOnClickListener(view -> {
-                if (isFolder(position)) {
-                    current_path = getItem(position);
+                int adapterPosition = holder.getBindingAdapterPosition();
+                if (adapterPosition == RecyclerView.NO_POSITION) {
+                    return;
+                }
+                if (isFolder(adapterPosition)) {
+                    current_path = getItem(adapterPosition);
                     refresh();
                 } else {
-                    goEditFile(position);
+                    goEditFile(adapterPosition);
                 }
             });
 
@@ -298,9 +327,13 @@ public class ManageAssetsActivity extends BaseAppCompatActivity {
             }
             Helper.applyRipple(holder.itemView.getContext(), holder.binding.more);
             holder.binding.more.setOnClickListener(v -> {
+                int adapterPosition = holder.getBindingAdapterPosition();
+                if (adapterPosition == RecyclerView.NO_POSITION) {
+                    return;
+                }
                 PopupMenu popupMenu = new PopupMenu(holder.itemView.getContext(), v);
 
-                if (!isFolder(position)) {
+                if (!isFolder(adapterPosition)) {
                     popupMenu.getMenu().add(0, 0, 0, "Edit");
                 }
 
@@ -309,9 +342,9 @@ public class ManageAssetsActivity extends BaseAppCompatActivity {
 
                 popupMenu.setOnMenuItemClickListener(itemMenu -> {
                     switch (itemMenu.getItemId()) {
-                        case 0 -> goEditFile(position);
-                        case 1 -> showRenameDialog(position);
-                        case 2 -> showDeleteDialog(position);
+                        case 0 -> goEditFile(adapterPosition);
+                        case 1 -> showRenameDialog(adapterPosition);
+                        case 2 -> showDeleteDialog(adapterPosition);
                         default -> {
                             return false;
                         }
@@ -326,6 +359,11 @@ public class ManageAssetsActivity extends BaseAppCompatActivity {
         @Override
         public int getItemCount() {
             return currentTree.size();
+        }
+
+        @Override
+        public long getItemId(int position) {
+            return getItem(position).hashCode();
         }
 
         public String getItem(int position) {

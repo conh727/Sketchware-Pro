@@ -1,5 +1,7 @@
 package a.a.a;
 
+import static com.besome.sketch.Config.VAR_DEFAULT_TARGET_SDK_VERSION;
+
 import static android.system.OsConstants.S_IRUSR;
 import static android.system.OsConstants.S_IWUSR;
 import static android.system.OsConstants.S_IXUSR;
@@ -41,11 +43,13 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.stream.Collectors;
 
+import mod.agus.jcoderz.dex.ClassDef;
 import mod.agus.jcoderz.dex.Dex;
 import mod.agus.jcoderz.dex.FieldId;
 import mod.agus.jcoderz.dex.MethodId;
@@ -77,6 +81,8 @@ import pro.sketchware.utility.FileUtil;
 import pro.sketchware.utility.SketchwareUtil;
 import pro.sketchware.utility.build.BuildInputSnapshotStore;
 import pro.sketchware.utility.build.NativeBuildToolResolver;
+import pro.sketchware.utility.library.LibraryConflictResolver;
+import pro.sketchware.utility.library.LocalLibraryManifestMerger;
 import pro.sketchware.utility.performance.DevicePerformancePolicy;
 import proguard.Configuration;
 import proguard.ConfigurationParser;
@@ -99,6 +105,7 @@ public class ProjectBuilder {
     private BuildProgressReceiver progressReceiver;
     private boolean buildAppBundle = false;
     private ArrayList<File> dexesToAddButNotMerge = new ArrayList<>();
+    private ArrayList<HashMap<String, Object>> resolvedLocalLibraries;
 
     /**
      * Timestamp keeping track of when compiling the project's resources started, needed for stats of how long compiling took.
@@ -188,13 +195,207 @@ public class ProjectBuilder {
      */
     public void compileResources() throws Exception {
         timestampResourceCompilationStarted = System.currentTimeMillis();
+        DevicePerformancePolicy.requestGcBeforeHeavyBuild(context, "aapt2");
+        LocalLibraryManifestMerger.mergeSafeEntries(new File(yq.androidManifestPath), getResolvedLocalLibraries());
+
+        String resourceFingerprint = BuildInputSnapshotStore.createFingerprint(
+                getResourceFingerprintRoots(),
+                getResourceFingerprintOptions()
+        );
+        if (canReuseResourceOutputs()
+                && BuildInputSnapshotStore.isUpToDate(
+                context,
+                yq.sc_id,
+                "resources",
+                resourceFingerprint,
+                Arrays.asList(
+                        new File(yq.resourcesApkPath),
+                        new File(yq.rJavaDirectoryPath)
+                )
+        )) {
+            LogUtil.d(TAG, "Skipping AAPT2 resource compilation; inputs are unchanged");
+            return;
+        }
+
         ResourceCompiler compiler = new ResourceCompiler(
                 this,
                 aapt2Binary,
                 buildAppBundle,
                 progressReceiver);
         compiler.compile();
+        BuildInputSnapshotStore.markUpToDate(context, yq.sc_id, "resources", resourceFingerprint);
         LogUtil.d(TAG, "Compiling resources took " + (System.currentTimeMillis() - timestampResourceCompilationStarted) + " ms");
+    }
+
+    private boolean canReuseResourceOutputs() {
+        return aapt2Binary.isFile()
+                && new File(yq.androidManifestPath).isFile()
+                && new File(androidJarPath).isFile()
+                && new File(yq.resDirectoryPath).isDirectory()
+                && new File(yq.proguardAaptRules).exists();
+    }
+
+    private List<File> getResourceFingerprintRoots() {
+        ArrayList<File> roots = new ArrayList<>();
+        addFingerprintRoot(roots, aapt2Binary);
+        addFingerprintRoot(roots, new File(androidJarPath));
+        addFingerprintRoot(roots, new File(yq.androidManifestPath));
+        addFingerprintRoot(roots, new File(yq.resDirectoryPath));
+        addFingerprintRoot(roots, new File(yq.assetsPath));
+        addFingerprintRoot(roots, new File(fpu.getPathResource(yq.sc_id)));
+        addFingerprintRoot(roots, new File(fpu.getPathAssets(yq.sc_id)));
+
+        for (Jp library : builtInLibraryManager.getLibraries()) {
+            if (library.hasResources()) {
+                addFingerprintRoot(roots, new File(BuiltInLibraries.getLibraryResourcesPath(library.getName())));
+            }
+            if (library.hasAssets()) {
+                addFingerprintRoot(roots, new File(BuiltInLibraries.getLibraryAssetsPath(library.getName())));
+            }
+        }
+
+        for (String localLibraryManifest : getResolvedLocalLibraryManifests()) {
+            addFingerprintRoot(roots, new File(localLibraryManifest));
+        }
+        for (String localLibraryResDirectory : getResolvedLocalLibraryResources()) {
+            addFingerprintRoot(roots, new File(localLibraryResDirectory));
+        }
+        for (String localLibraryAssetsDirectory : getResolvedLocalLibraryAssets()) {
+            addFingerprintRoot(roots, new File(localLibraryAssetsDirectory));
+        }
+        return roots;
+    }
+
+    private void addFingerprintRoot(List<File> roots, File file) {
+        roots.add(file);
+    }
+
+    private List<String> getResourceFingerprintOptions() {
+        ArrayList<String> options = new ArrayList<>();
+        options.add("resourceCompiler=v2");
+        options.add("buildAppBundle=" + buildAppBundle);
+        options.add("minSdk=" + settings.getMinSdkVersion());
+        options.add("targetSdk=" + settings.getValue(ProjectSettings.SETTING_TARGET_SDK_VERSION, String.valueOf(VAR_DEFAULT_TARGET_SDK_VERSION)));
+        options.add("versionCode=" + ((yq.versionCode == null || yq.versionCode.isEmpty()) ? "1" : yq.versionCode));
+        options.add("versionName=" + ((yq.versionName == null || yq.versionName.isEmpty()) ? "1.0" : yq.versionName));
+        options.add("androidJar=" + androidJarPath);
+        options.add("libraryPackages=" + getLibraryPackageNames());
+        for (Jp library : builtInLibraryManager.getLibraries()) {
+            options.add("builtInLibrary=" + library.getName());
+        }
+        for (String localLibraryResDirectory : getResolvedLocalLibraryResources()) {
+            options.add("localResource=" + localLibraryResDirectory);
+        }
+        for (String localLibraryAssetsDirectory : getResolvedLocalLibraryAssets()) {
+            options.add("localAsset=" + localLibraryAssetsDirectory);
+        }
+        return options;
+    }
+
+    public ArrayList<HashMap<String, Object>> getResolvedLocalLibraries() {
+        if (resolvedLocalLibraries == null) {
+            resolvedLocalLibraries = LibraryConflictResolver.filterLocalLibraries(this, mll.list);
+        }
+        return resolvedLocalLibraries;
+    }
+
+    public ArrayList<File> getResolvedLocalLibraryJars() {
+        ArrayList<File> jars = new ArrayList<>();
+        for (HashMap<String, Object> localLibrary : getResolvedLocalLibraries()) {
+            Object jarPath = localLibrary.get("jarPath");
+            if (jarPath instanceof String path) {
+                jars.add(new File(path));
+            }
+        }
+        return jars;
+    }
+
+    public ArrayList<File> getResolvedLocalLibraryDexFiles() {
+        ArrayList<File> dexFiles = new ArrayList<>();
+        for (HashMap<String, Object> localLibrary : getResolvedLocalLibraries()) {
+            Object localLibraryName = localLibrary.get("name");
+            Object localLibraryDexPath = localLibrary.get("dexPath");
+            if (localLibraryName instanceof String name && localLibraryDexPath instanceof String path
+                    && !proguard.libIsProguardFMEnabled(name)) {
+                File mainDex = new File(path);
+                dexFiles.add(mainDex);
+                File localLibraryDirectory = mainDex.getParentFile();
+                File[] localLibraryFiles = localLibraryDirectory == null ? null : localLibraryDirectory.listFiles();
+                if (localLibraryFiles != null) {
+                    for (File localLibraryFile : localLibraryFiles) {
+                        String filename = localLibraryFile.getName();
+                        if (!filename.equals("classes.dex")
+                                && filename.startsWith("classes")
+                                && filename.endsWith(".dex")) {
+                            dexFiles.add(localLibraryFile);
+                        }
+                    }
+                }
+            }
+        }
+        return dexFiles;
+    }
+
+    public ArrayList<String> getResolvedLocalLibraryResources() {
+        return getResolvedLocalLibraryStringValues("resPath");
+    }
+
+    public ArrayList<String> getResolvedLocalLibraryAssets() {
+        return getResolvedLocalLibraryStringValues("assetsPath");
+    }
+
+    public ArrayList<String> getResolvedLocalLibraryManifests() {
+        return getResolvedLocalLibraryStringValues("manifestPath");
+    }
+
+    public ArrayList<String> getResolvedLocalLibraryProguardRules() {
+        return getResolvedLocalLibraryStringValues("pgRulesPath");
+    }
+
+    public ArrayList<String> getResolvedLocalLibraryNativeLibs() {
+        ArrayList<String> nativeLibraries = new ArrayList<>();
+        for (HashMap<String, Object> localLibrary : getResolvedLocalLibraries()) {
+            Object dexPath = localLibrary.get("dexPath");
+            if (dexPath instanceof String path) {
+                File localLibraryDexFile = new File(path);
+                File parent = localLibraryDexFile.getParentFile();
+                File jniFolder = parent == null ? null : new File(parent, "jni");
+                if (jniFolder != null && jniFolder.isDirectory()) {
+                    nativeLibraries.add(jniFolder.getAbsolutePath());
+                }
+            }
+        }
+        return nativeLibraries;
+    }
+
+    public ArrayList<String> getResolvedLocalLibraryPackageNames() {
+        ArrayList<String> packageNames = new ArrayList<>();
+        for (HashMap<String, Object> localLibrary : getResolvedLocalLibraries()) {
+            Object packageName = localLibrary.get("packageName");
+            if (packageName instanceof String name && !name.isEmpty()) {
+                packageNames.add(name);
+            }
+        }
+        return packageNames;
+    }
+
+    public String getResolvedLocalLibraryPackageNameString() {
+        StringBuilder packageNames = new StringBuilder();
+        for (String packageName : getResolvedLocalLibraryPackageNames()) {
+            packageNames.append(packageName).append(":");
+        }
+        return packageNames.toString();
+    }
+
+    private ArrayList<String> getResolvedLocalLibraryStringValues(String key) {
+        ArrayList<String> values = new ArrayList<>();
+        for (HashMap<String, Object> localLibrary : getResolvedLocalLibraries()) {
+            Object value = localLibrary.get(key);
+            if (value instanceof String path) {
+                values.add(path);
+            }
+        }
+        return values;
     }
 
     public void generateViewBinding() throws IOException, SAXException {
@@ -217,7 +418,7 @@ public class ProjectBuilder {
     public boolean isD8Enabled() {
         return build_settings.getValue(
                 BuildSettings.SETTING_DEXER,
-                BuildSettings.SETTING_DEXER_DX
+                BuildSettings.SETTING_DEXER_D8
         ).equals(BuildSettings.SETTING_DEXER_D8);
     }
 
@@ -241,7 +442,7 @@ public class ProjectBuilder {
                 Arrays.asList(
                         getClasspath(),
                         String.valueOf(settings.getMinSdkVersion()),
-                        build_settings.getValue(BuildSettings.SETTING_DEXER, BuildSettings.SETTING_DEXER_DX),
+                        build_settings.getValue(BuildSettings.SETTING_DEXER, BuildSettings.SETTING_DEXER_D8),
                         String.valueOf(proguard.isShrinkingEnabled())
                 )
         );
@@ -329,7 +530,9 @@ public class ProjectBuilder {
         }
 
         /* Add local libraries to the classpath */
-        classpath.append(mll.getJarLocalLibrary());
+        for (File localLibraryJar : getResolvedLocalLibraryJars()) {
+            classpath.append(":").append(localLibraryJar.getAbsolutePath());
+        }
 
         /* Append user's custom classpath */
         if (!build_settings.getValue(BuildSettings.SETTING_CLASSPATH, "").isEmpty()) {
@@ -350,7 +553,7 @@ public class ProjectBuilder {
     public String getProguardClasspath() {
         Collection<String> localLibraryJarsWithFullModeOn = new LinkedList<>();
 
-        for (HashMap<String, Object> localLibrary : mll.list) {
+        for (HashMap<String, Object> localLibrary : getResolvedLocalLibraries()) {
             Object nameObject = localLibrary.get("name");
             Object jarPathObject = localLibrary.get("jarPath");
 
@@ -524,7 +727,7 @@ public class ProjectBuilder {
                 extraPackages.append(library.getPackageName()).append(":");
             }
         }
-        return extraPackages + mll.getPackageNameLocalLibrary();
+        return extraPackages + getResolvedLocalLibraryPackageNameString();
     }
 
     /**
@@ -638,10 +841,8 @@ public class ProjectBuilder {
                 apkBuilder.addResourcesFromJar(BuiltInLibraries.getLibraryClassesJarPath(library.getName()));
             }
 
-            for (String jarPath : mll.getJarLocalLibrary().split(":")) {
-                if (!jarPath.trim().isEmpty()) {
-                    apkBuilder.addResourcesFromJar(new File(jarPath));
-                }
+            for (File jar : getResolvedLocalLibraryJars()) {
+                apkBuilder.addResourcesFromJar(jar);
             }
 
             /* Add project's native libraries */
@@ -651,7 +852,7 @@ public class ProjectBuilder {
             }
 
             /* Add Local libraries' native libraries */
-            for (String nativeLibraryDirectory : mll.getNativeLibs()) {
+            for (String nativeLibraryDirectory : getResolvedLocalLibraryNativeLibs()) {
                 apkBuilder.addNativeLibraries(new File(nativeLibraryDirectory));
             }
 
@@ -715,42 +916,9 @@ public class ProjectBuilder {
             dexes.add(BuiltInLibraries.getLibraryDexFile(builtInLibrary.getName()));
         }
 
-        /* Add local libraries' main DEX files */
-        ArrayList<HashMap<String, Object>> list = mll.list;
-        for (int i1 = 0, listSize = list.size(); i1 < listSize; i1++) {
-            HashMap<String, Object> localLibrary = list.get(i1);
-            Object localLibraryName = localLibrary.get("name");
-
-            if (localLibraryName instanceof String) {
-                Object localLibraryDexPath = localLibrary.get("dexPath");
-
-                if (localLibraryDexPath instanceof String) {
-                    if (!proguard.libIsProguardFMEnabled((String) localLibraryName)) {
-                        dexes.add(new File((String) localLibraryDexPath));
-                        /* Add library's extra DEX files */
-                        File localLibraryDirectory = new File((String) localLibraryDexPath).getParentFile();
-
-                        if (localLibraryDirectory != null) {
-                            File[] localLibraryFiles = localLibraryDirectory.listFiles();
-
-                            if (localLibraryFiles != null) {
-                                for (File localLibraryFile : localLibraryFiles) {
-                                    String filename = localLibraryFile.getName();
-
-                                    if (!filename.equals("classes.dex")
-                                            && filename.startsWith("classes") && filename.endsWith(".dex")) {
-                                        dexes.add(localLibraryFile);
-                                    }
-                                }
-                            }
-                        }
-                    }
-                } else {
-                    SketchwareUtil.toastError("Invalid DEX file path of enabled Local library #" + i1, Toast.LENGTH_LONG);
-                }
-            } else {
-                SketchwareUtil.toastError("Invalid name of enabled Local library #" + i1, Toast.LENGTH_LONG);
-            }
+        /* Add resolved local libraries' DEX files */
+        for (File localLibraryDexFile : getResolvedLocalLibraryDexFiles()) {
+            dexes.add(localLibraryDexFile);
         }
 
         for (String file : FileUtil.listFiles(yq.binDirectoryPath + File.separator + "dex", "dex")) {
@@ -759,13 +927,37 @@ public class ProjectBuilder {
 
         LogUtil.d(TAG, "Will merge these " + dexes.size() + " DEX files to classes.dex: " + dexes);
 
-        if (settings.getMinSdkVersion() < 21 || !yq.N.isDebugBuild) {
+        if (settings.getMinSdkVersion() < 21 || !yq.N.isDebugBuild || hasDuplicateDexClasses(dexes)) {
             dexLibraries(new File(yq.binDirectoryPath), dexes);
             LogUtil.d(TAG, "Merging DEX files took " + (System.currentTimeMillis() - savedTimeMillis) + " ms");
         } else {
             dexesToAddButNotMerge = dexes;
             LogUtil.d(TAG, "Skipped merging DEX files due to debug build with minSdkVersion >= 21");
         }
+    }
+
+    private boolean hasDuplicateDexClasses(List<File> dexFiles) {
+        HashSet<String> seenTypes = new HashSet<>();
+        for (File dexFile : dexFiles) {
+            if (!dexFile.isFile()) {
+                continue;
+            }
+
+            try {
+                Dex dex = new Dex(dexFile);
+                List<String> typeNames = dex.typeNames();
+                for (ClassDef classDef : dex.classDefs()) {
+                    String typeName = typeNames.get(classDef.getTypeIndex());
+                    if (!seenTypes.add(typeName)) {
+                        LogUtil.w(TAG, "Duplicate DEX class detected, forcing merge with KEEP_FIRST: " + typeName);
+                        return true;
+                    }
+                }
+            } catch (Exception exception) {
+                LogUtil.w(TAG, "Failed to inspect DEX for duplicate classes: " + dexFile.getAbsolutePath());
+            }
+        }
+        return false;
     }
 
     /**
@@ -883,7 +1075,7 @@ public class ProjectBuilder {
                 sb.append(".** { *; }");
             }
         }
-        for (HashMap<String, Object> hashMap : mll.list) {
+        for (HashMap<String, Object> hashMap : getResolvedLocalLibraries()) {
             String obj = hashMap.get("name").toString();
             if (hashMap.containsKey("packageName") && !proguard.libIsProguardFMEnabled(obj)) {
                 sb.append("\n");
@@ -911,11 +1103,11 @@ public class ProjectBuilder {
                 config.add(f.getAbsolutePath());
             }
         }
-        config.addAll(mll.getPgRules());
+        config.addAll(getResolvedLocalLibraryProguardRules());
         ArrayList<String> jars = new ArrayList<>();
         jars.add(yq.compiledClassesPath + ".jar");
 
-        for (HashMap<String, Object> hashMap : mll.list) {
+        for (HashMap<String, Object> hashMap : getResolvedLocalLibraries()) {
             String obj = hashMap.get("name").toString();
             if (hashMap.containsKey("jarPath") && proguard.libIsProguardFMEnabled(obj)) {
                 jars.add(hashMap.get("jarPath").toString());
@@ -923,7 +1115,7 @@ public class ProjectBuilder {
         }
         try {
             JarBuilder.INSTANCE.generateJar(new File(yq.compiledClassesPath));
-            new R8Compiler(rules, config.toArray(new String[0]), getProguardClasspath().split(":"), jars.toArray(new String[0]), settings.getMinSdkVersion(), yq).compile();
+            new R8Compiler(rules, config.toArray(new String[0]), getProguardClasspath().split(":"), jars.toArray(new String[0]), settings.getMinSdkVersion(), yq, context).compile();
         } catch (Exception e) {
             throw new IOException(e);
         }
@@ -951,7 +1143,7 @@ public class ProjectBuilder {
         proguardAddRjavaRules(args);
 
         /* Include local libraries' ProGuard rules */
-        for (String rule : mll.getPgRules()) {
+        for (String rule : getResolvedLocalLibraryProguardRules()) {
             args.add("-include");
             args.add(rule);
         }
@@ -960,7 +1152,7 @@ public class ProjectBuilder {
         args.add("-injars");
         args.add(yq.compiledClassesPath);
 
-        for (HashMap<String, Object> hashMap : mll.list) {
+        for (HashMap<String, Object> hashMap : getResolvedLocalLibraries()) {
             String obj = hashMap.get("name").toString();
             if (hashMap.containsKey("jarPath") && proguard.libIsProguardFMEnabled(obj)) {
                 args.add("-injars");

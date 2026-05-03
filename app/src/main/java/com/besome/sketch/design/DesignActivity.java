@@ -124,6 +124,7 @@ import pro.sketchware.activities.editor.view.ViewCodeEditorActivity;
 import pro.sketchware.activities.resourceseditor.ResourcesEditorActivity;
 import pro.sketchware.dialogs.BuildSettingsBottomSheet;
 import pro.sketchware.utility.FileUtil;
+import pro.sketchware.utility.SafeProjectSave;
 import pro.sketchware.utility.SketchwareUtil;
 import pro.sketchware.utility.ThemeUtils;
 import pro.sketchware.utility.apk.ApkSignatures;
@@ -1456,6 +1457,7 @@ requestPackageInstallerInstall();
             DesignActivity activity = getActivity();
             if (activity != null) {
                 var sc_id = DesignActivity.sc_id;
+                SafeProjectSave.snapshot(sc_id);
                 jC.d(sc_id).a();
                 jC.b(sc_id).m();
                 jC.a(sc_id).j();
@@ -1489,6 +1491,7 @@ requestPackageInstallerInstall();
             DesignActivity activity = getActivity();
             if (activity != null) {
                 var sc_id = DesignActivity.sc_id;
+                SafeProjectSave.snapshot(sc_id);
                 jC.d(sc_id).a();
                 jC.b(sc_id).m();
                 jC.a(sc_id).j();

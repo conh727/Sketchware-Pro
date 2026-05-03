@@ -543,9 +543,16 @@ public class yq {
                         N.addPermission(activity.getActivityName(), jq.PERMISSION_CAMERA);
                         N.addPermission(activity.getActivityName(), jq.PERMISSION_READ_EXTERNAL_STORAGE);
                         N.addPermission(activity.getActivityName(), jq.PERMISSION_WRITE_EXTERNAL_STORAGE);
+                        N.addPermission(activity.getActivityName(), jq.PERMISSION_READ_MEDIA_IMAGES);
+                        N.addPermission(activity.getActivityName(), jq.PERMISSION_READ_MEDIA_VISUAL_USER_SELECTED);
                     }
-                    case ComponentBean.COMPONENT_TYPE_FILE_PICKER ->
-                            N.addPermission(activity.getActivityName(), jq.PERMISSION_READ_EXTERNAL_STORAGE);
+                    case ComponentBean.COMPONENT_TYPE_FILE_PICKER -> {
+                        N.addPermission(activity.getActivityName(), jq.PERMISSION_READ_EXTERNAL_STORAGE);
+                        N.addPermission(activity.getActivityName(), jq.PERMISSION_READ_MEDIA_IMAGES);
+                        N.addPermission(activity.getActivityName(), jq.PERMISSION_READ_MEDIA_VIDEO);
+                        N.addPermission(activity.getActivityName(), jq.PERMISSION_READ_MEDIA_AUDIO);
+                        N.addPermission(activity.getActivityName(), jq.PERMISSION_READ_MEDIA_VISUAL_USER_SELECTED);
+                    }
                     case ComponentBean.COMPONENT_TYPE_FIREBASE -> {
                         N.isGsonUsed = true;
                         N.isFirebaseDatabaseUsed = true;
@@ -556,7 +563,14 @@ public class yq {
                         N.isFirebaseStorageUsed = true;
                         N.addPermission(activity.getActivityName(), jq.PERMISSION_READ_EXTERNAL_STORAGE);
                         N.addPermission(activity.getActivityName(), jq.PERMISSION_WRITE_EXTERNAL_STORAGE);
+                        N.addPermission(activity.getActivityName(), jq.PERMISSION_READ_MEDIA_IMAGES);
+                        N.addPermission(activity.getActivityName(), jq.PERMISSION_READ_MEDIA_VIDEO);
+                        N.addPermission(activity.getActivityName(), jq.PERMISSION_READ_MEDIA_AUDIO);
+                        N.addPermission(activity.getActivityName(), jq.PERMISSION_READ_MEDIA_VISUAL_USER_SELECTED);
                     }
+                    case ComponentBean.COMPONENT_TYPE_MEDIAPLAYER,
+                         ComponentBean.COMPONENT_TYPE_SOUNDPOOL ->
+                            N.addPermission(activity.getActivityName(), jq.PERMISSION_READ_MEDIA_AUDIO);
                     case ComponentBean.COMPONENT_TYPE_VIBRATOR ->
                             N.addPermission(activity.getActivityName(), jq.PERMISSION_VIBRATE);
                     case ComponentBean.COMPONENT_TYPE_FIREBASE_AUTH -> {
@@ -580,8 +594,10 @@ public class yq {
                     }
                     case ComponentBean.COMPONENT_TYPE_LOCATION_MANAGER ->
                             N.addPermission(activity.getActivityName(), jq.PERMISSION_ACCESS_FINE_LOCATION);
-                    case ComponentBean.COMPONENT_TYPE_FIREBASE_CLOUD_MESSAGE ->
-                            N.x.isFCMUsed = true;
+                    case ComponentBean.COMPONENT_TYPE_FIREBASE_CLOUD_MESSAGE -> {
+                        N.x.isFCMUsed = true;
+                        N.addPermission(activity.getActivityName(), jq.PERMISSION_POST_NOTIFICATIONS);
+                    }
                     case ComponentBean.COMPONENT_TYPE_FIREBASE_AUTH_GOOGLE_LOGIN ->
                             N.x.isFBGoogleUsed = true;
                     default -> {
@@ -626,6 +642,8 @@ public class yq {
                         case "setImageFilePath":
                         case "fileutilGetLastSegmentPath":
                             N.addPermission(activity.getActivityName(), jq.PERMISSION_READ_EXTERNAL_STORAGE);
+                            N.addPermission(activity.getActivityName(), jq.PERMISSION_READ_MEDIA_IMAGES);
+                            N.addPermission(activity.getActivityName(), jq.PERMISSION_READ_MEDIA_VISUAL_USER_SELECTED);
                             break;
 
                         case "fileutilwrite":
@@ -647,6 +665,27 @@ public class yq {
                         case "setBitmapFileContrast":
                             N.addPermission(activity.getActivityName(), jq.PERMISSION_READ_EXTERNAL_STORAGE);
                             N.addPermission(activity.getActivityName(), jq.PERMISSION_WRITE_EXTERNAL_STORAGE);
+                            N.addPermission(activity.getActivityName(), jq.PERMISSION_READ_MEDIA_IMAGES);
+                            N.addPermission(activity.getActivityName(), jq.PERMISSION_READ_MEDIA_VISUAL_USER_SELECTED);
+                            break;
+
+                        case "permissionRequestPostNotifications":
+                        case "permissionHasPostNotifications":
+                            N.addPermission(activity.getActivityName(), jq.PERMISSION_POST_NOTIFICATIONS);
+                            break;
+
+                        case "permissionRequestPhotosAndVideos":
+                        case "permissionHasPhotosAndVideos":
+                            N.addPermission(activity.getActivityName(), jq.PERMISSION_READ_EXTERNAL_STORAGE);
+                            N.addPermission(activity.getActivityName(), jq.PERMISSION_READ_MEDIA_IMAGES);
+                            N.addPermission(activity.getActivityName(), jq.PERMISSION_READ_MEDIA_VIDEO);
+                            N.addPermission(activity.getActivityName(), jq.PERMISSION_READ_MEDIA_VISUAL_USER_SELECTED);
+                            break;
+
+                        case "permissionRequestAudioMedia":
+                        case "permissionHasAudioMedia":
+                            N.addPermission(activity.getActivityName(), jq.PERMISSION_READ_EXTERNAL_STORAGE);
+                            N.addPermission(activity.getActivityName(), jq.PERMISSION_READ_MEDIA_AUDIO);
                             break;
 
                         case "strToMap":

@@ -90,6 +90,41 @@ public class jq {
     public static final int PERMISSION_ACCESS_FINE_LOCATION = 1024;
 
     /**
+     * A permission type for Android 13+ notification runtime permission.
+     *
+     * @see android.Manifest.permission#POST_NOTIFICATIONS
+     */
+    public static final int PERMISSION_POST_NOTIFICATIONS = 2048;
+
+    /**
+     * A permission type for Android 13+ image media access.
+     *
+     * @see android.Manifest.permission#READ_MEDIA_IMAGES
+     */
+    public static final int PERMISSION_READ_MEDIA_IMAGES = 4096;
+
+    /**
+     * A permission type for Android 13+ video media access.
+     *
+     * @see android.Manifest.permission#READ_MEDIA_VIDEO
+     */
+    public static final int PERMISSION_READ_MEDIA_VIDEO = 8192;
+
+    /**
+     * A permission type for Android 13+ audio media access.
+     *
+     * @see android.Manifest.permission#READ_MEDIA_AUDIO
+     */
+    public static final int PERMISSION_READ_MEDIA_AUDIO = 16384;
+
+    /**
+     * A permission type for Android 14+ selected photos access.
+     *
+     * @see android.Manifest.permission#READ_MEDIA_VISUAL_USER_SELECTED
+     */
+    public static final int PERMISSION_READ_MEDIA_VISUAL_USER_SELECTED = 32768;
+
+    /**
      * Project's package name,
      * e.g. com.jbk.internal.demo.
      */
@@ -333,7 +368,12 @@ public class jq {
                     || b(PERMISSION_READ_EXTERNAL_STORAGE) || b(PERMISSION_WRITE_EXTERNAL_STORAGE)
                     || b(PERMISSION_CAMERA)
                     || b(PERMISSION_RECORD_AUDIO)
-                    || b(PERMISSION_ACCESS_FINE_LOCATION);
+                    || b(PERMISSION_ACCESS_FINE_LOCATION)
+                    || b(PERMISSION_POST_NOTIFICATIONS)
+                    || b(PERMISSION_READ_MEDIA_IMAGES)
+                    || b(PERMISSION_READ_MEDIA_VIDEO)
+                    || b(PERMISSION_READ_MEDIA_AUDIO)
+                    || b(PERMISSION_READ_MEDIA_VISUAL_USER_SELECTED);
         }
     }
 }

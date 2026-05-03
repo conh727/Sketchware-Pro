@@ -91,7 +91,7 @@ public class BuildSettingsBottomSheet extends BottomSheetDialogFragment {
         binding.tilAndroidJar.getEditText().setText(projectSettings.getValue(SETTING_ANDROID_JAR_PATH, ""));
         binding.tilClasspath.getEditText().setText(projectSettings.getValue(SETTING_CLASSPATH, ""));
 
-        setRadioGroupOptions(binding.rgDexer, new String[]{"Dx", "D8"}, SETTING_DEXER, "Dx");
+        setRadioGroupOptions(binding.rgDexer, new String[]{"D8", "Dx"}, SETTING_DEXER, BuildSettings.SETTING_DEXER_D8);
         setRadioGroupOptions(binding.rgJavaVersion, getAvailableJavaVersions(), SETTING_JAVA_VERSION, "1.7");
 
         setCheckboxValue(binding.cbNoWarnings, SETTING_NO_WARNINGS, true);

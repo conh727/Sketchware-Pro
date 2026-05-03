@@ -39,18 +39,65 @@ public class PermissionManager {
         return permList;
     }
 
-    private String formatPermission(boolean isAppCompat, String permission) {
-        if (isAppCompat) {
-            return "ContextCompat.checkSelfPermission(this, " + permission + ") == PackageManager.PERMISSION_DENIED";
-        } else {
-            return "checkSelfPermission(" + permission + ") == PackageManager.PERMISSION_DENIED";
+    private String permissionName(String permission) {
+        String normalized = permission.trim();
+        if (normalized.startsWith("Manifest.permission.")) {
+            normalized = normalized.substring("Manifest.permission.".length());
         }
+        if (normalized.startsWith("android.permission.")) {
+            normalized = normalized.substring("android.permission.".length());
+        }
+        if (normalized.startsWith("\"android.permission.") && normalized.endsWith("\"")) {
+            normalized = normalized.substring("\"android.permission.".length(), normalized.length() - 1);
+        }
+        return normalized;
+    }
+
+    private String normalizePermissionExpression(String permission) {
+        String name = permissionName(permission);
+        return switch (name) {
+            case "POST_NOTIFICATIONS",
+                 "READ_MEDIA_IMAGES",
+                 "READ_MEDIA_VIDEO",
+                 "READ_MEDIA_AUDIO",
+                 "READ_MEDIA_VISUAL_USER_SELECTED" -> "\"android.permission." + name + "\"";
+            default -> permission.startsWith("Manifest") ? permission : "Manifest.permission." + name;
+        };
+    }
+
+    private int minSdkForPermission(String permission) {
+        return switch (permissionName(permission)) {
+            case "POST_NOTIFICATIONS",
+                 "READ_MEDIA_IMAGES",
+                 "READ_MEDIA_VIDEO",
+                 "READ_MEDIA_AUDIO" -> 33;
+            case "READ_MEDIA_VISUAL_USER_SELECTED" -> 34;
+            default -> 23;
+        };
+    }
+
+    private String formatPermission(boolean isAppCompat, String permission) {
+        String permissionExpression = normalizePermissionExpression(permission);
+        if (isAppCompat) {
+            return sdkGuard(permission) + "ContextCompat.checkSelfPermission(this, " + permissionExpression + ") == PackageManager.PERMISSION_DENIED";
+        } else {
+            return sdkGuard(permission) + "checkSelfPermission(" + permissionExpression + ") == PackageManager.PERMISSION_DENIED";
+        }
+    }
+
+    private String sdkGuard(String permission) {
+        int minSdk = minSdkForPermission(permission);
+        return minSdk > 23 ? "Build.VERSION.SDK_INT >= " + minSdk + " && " : "";
+    }
+
+    private void addPermissionRequest(boolean isAppCompat, ArrayList<String> checkPerm, ArrayList<String> reqPerm, String permission) {
+        checkPerm.add(formatPermission(isAppCompat, permission));
+        reqPerm.add(normalizePermissionExpression(permission));
     }
 
     private void addReqPermission(boolean isAppCompat, ArrayList<String> checkPerm, ArrayList<String> reqPerm) {
         for (String permission : addedPermissions()) {
-            checkPerm.add(formatPermission(isAppCompat, permission));
-            reqPerm.add(permission);
+            addPermissionRequest(isAppCompat, checkPerm, reqPerm, permission);
         }
     }
 
@@ -60,7 +107,7 @@ public class PermissionManager {
                 if (block.opCode.equals("removePermission") && !block.parameters.get(0).trim().isEmpty()) {
                     String permission = block.parameters.get(0).startsWith("Manifest") ? block.parameters.get(0) : ("Manifest.permission." + block.parameters.get(0));
                     checkPerm.remove(formatPermission(isAppCompat, permission));
-                    reqPerm.remove(permission);
+                    reqPerm.remove(normalizePermissionExpression(permission));
                 }
             }
         }
@@ -79,28 +126,37 @@ public class PermissionManager {
 
         if (isAppCompat) {
             if ((var1 & jq.PERMISSION_CALL_PHONE) == jq.PERMISSION_CALL_PHONE) {
-                checkPerm.add("ContextCompat.checkSelfPermission(this, Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_DENIED");
-                addPerm.add("Manifest.permission.CALL_PHONE");
+                addPermissionRequest(true, checkPerm, addPerm, "Manifest.permission.CALL_PHONE");
             }
             if ((var1 & jq.PERMISSION_CAMERA) == jq.PERMISSION_CAMERA) {
-                checkPerm.add("ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_DENIED");
-                addPerm.add("Manifest.permission.CAMERA");
+                addPermissionRequest(true, checkPerm, addPerm, "Manifest.permission.CAMERA");
             }
             if ((var1 & jq.PERMISSION_READ_EXTERNAL_STORAGE) == jq.PERMISSION_READ_EXTERNAL_STORAGE) {
-                checkPerm.add("ContextCompat.checkSelfPermission(this, Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_DENIED");
-                addPerm.add("Manifest.permission.READ_EXTERNAL_STORAGE");
+                addPermissionRequest(true, checkPerm, addPerm, "Manifest.permission.READ_EXTERNAL_STORAGE");
             }
             if ((var1 & jq.PERMISSION_WRITE_EXTERNAL_STORAGE) == jq.PERMISSION_WRITE_EXTERNAL_STORAGE) {
-                checkPerm.add("ContextCompat.checkSelfPermission(this, Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_DENIED");
-                addPerm.add("Manifest.permission.WRITE_EXTERNAL_STORAGE");
+                addPermissionRequest(true, checkPerm, addPerm, "Manifest.permission.WRITE_EXTERNAL_STORAGE");
             }
             if ((var1 & jq.PERMISSION_RECORD_AUDIO) == jq.PERMISSION_RECORD_AUDIO) {
-                checkPerm.add("ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_DENIED");
-                addPerm.add("Manifest.permission.RECORD_AUDIO");
+                addPermissionRequest(true, checkPerm, addPerm, "Manifest.permission.RECORD_AUDIO");
             }
             if ((var1 & jq.PERMISSION_ACCESS_FINE_LOCATION) == jq.PERMISSION_ACCESS_FINE_LOCATION) {
-                checkPerm.add("ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_DENIED");
-                addPerm.add("Manifest.permission.ACCESS_FINE_LOCATION");
+                addPermissionRequest(true, checkPerm, addPerm, "Manifest.permission.ACCESS_FINE_LOCATION");
+            }
+            if ((var1 & jq.PERMISSION_POST_NOTIFICATIONS) == jq.PERMISSION_POST_NOTIFICATIONS) {
+                addPermissionRequest(true, checkPerm, addPerm, "POST_NOTIFICATIONS");
+            }
+            if ((var1 & jq.PERMISSION_READ_MEDIA_IMAGES) == jq.PERMISSION_READ_MEDIA_IMAGES) {
+                addPermissionRequest(true, checkPerm, addPerm, "READ_MEDIA_IMAGES");
+            }
+            if ((var1 & jq.PERMISSION_READ_MEDIA_VIDEO) == jq.PERMISSION_READ_MEDIA_VIDEO) {
+                addPermissionRequest(true, checkPerm, addPerm, "READ_MEDIA_VIDEO");
+            }
+            if ((var1 & jq.PERMISSION_READ_MEDIA_AUDIO) == jq.PERMISSION_READ_MEDIA_AUDIO) {
+                addPermissionRequest(true, checkPerm, addPerm, "READ_MEDIA_AUDIO");
+            }
+            if ((var1 & jq.PERMISSION_READ_MEDIA_VISUAL_USER_SELECTED) == jq.PERMISSION_READ_MEDIA_VISUAL_USER_SELECTED) {
+                addPermissionRequest(true, checkPerm, addPerm, "READ_MEDIA_VISUAL_USER_SELECTED");
             }
             removePermission(true, checkPerm, addPerm);
 
@@ -127,28 +183,37 @@ public class PermissionManager {
 
         } else {
             if ((var1 & jq.PERMISSION_CALL_PHONE) == jq.PERMISSION_CALL_PHONE) {
-                checkPerm.add("checkSelfPermission(Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_DENIED");
-                addPerm.add("Manifest.permission.CALL_PHONE");
+                addPermissionRequest(false, checkPerm, addPerm, "Manifest.permission.CALL_PHONE");
             }
             if ((var1 & jq.PERMISSION_CAMERA) == jq.PERMISSION_CAMERA) {
-                checkPerm.add("checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_DENIED");
-                addPerm.add("Manifest.permission.CAMERA");
+                addPermissionRequest(false, checkPerm, addPerm, "Manifest.permission.CAMERA");
             }
             if ((var1 & jq.PERMISSION_READ_EXTERNAL_STORAGE) == jq.PERMISSION_READ_EXTERNAL_STORAGE) {
-                checkPerm.add("checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_DENIED");
-                addPerm.add("Manifest.permission.READ_EXTERNAL_STORAGE");
+                addPermissionRequest(false, checkPerm, addPerm, "Manifest.permission.READ_EXTERNAL_STORAGE");
             }
             if ((var1 & jq.PERMISSION_WRITE_EXTERNAL_STORAGE) == jq.PERMISSION_WRITE_EXTERNAL_STORAGE) {
-                checkPerm.add("checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_DENIED");
-                addPerm.add("Manifest.permission.WRITE_EXTERNAL_STORAGE");
+                addPermissionRequest(false, checkPerm, addPerm, "Manifest.permission.WRITE_EXTERNAL_STORAGE");
             }
             if ((var1 & jq.PERMISSION_RECORD_AUDIO) == jq.PERMISSION_RECORD_AUDIO) {
-                checkPerm.add("checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_DENIED");
-                addPerm.add("Manifest.permission.RECORD_AUDIO");
+                addPermissionRequest(false, checkPerm, addPerm, "Manifest.permission.RECORD_AUDIO");
             }
             if ((var1 & jq.PERMISSION_ACCESS_FINE_LOCATION) == jq.PERMISSION_ACCESS_FINE_LOCATION) {
-                checkPerm.add("checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_DENIED");
-                addPerm.add("Manifest.permission.ACCESS_FINE_LOCATION");
+                addPermissionRequest(false, checkPerm, addPerm, "Manifest.permission.ACCESS_FINE_LOCATION");
+            }
+            if ((var1 & jq.PERMISSION_POST_NOTIFICATIONS) == jq.PERMISSION_POST_NOTIFICATIONS) {
+                addPermissionRequest(false, checkPerm, addPerm, "POST_NOTIFICATIONS");
+            }
+            if ((var1 & jq.PERMISSION_READ_MEDIA_IMAGES) == jq.PERMISSION_READ_MEDIA_IMAGES) {
+                addPermissionRequest(false, checkPerm, addPerm, "READ_MEDIA_IMAGES");
+            }
+            if ((var1 & jq.PERMISSION_READ_MEDIA_VIDEO) == jq.PERMISSION_READ_MEDIA_VIDEO) {
+                addPermissionRequest(false, checkPerm, addPerm, "READ_MEDIA_VIDEO");
+            }
+            if ((var1 & jq.PERMISSION_READ_MEDIA_AUDIO) == jq.PERMISSION_READ_MEDIA_AUDIO) {
+                addPermissionRequest(false, checkPerm, addPerm, "READ_MEDIA_AUDIO");
+            }
+            if ((var1 & jq.PERMISSION_READ_MEDIA_VISUAL_USER_SELECTED) == jq.PERMISSION_READ_MEDIA_VISUAL_USER_SELECTED) {
+                addPermissionRequest(false, checkPerm, addPerm, "READ_MEDIA_VISUAL_USER_SELECTED");
             }
             removePermission(false, checkPerm, addPerm);
 

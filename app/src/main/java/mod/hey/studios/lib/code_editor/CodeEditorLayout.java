@@ -311,6 +311,8 @@ public class CodeEditorLayout extends LinearLayout implements TextWatcher {
             highlightList = ColorScheme.TYPE_JAVA(colorTheme);
         } else if (type == ColorScheme.XML) {
             highlightList = ColorScheme.TYPE_XML(colorTheme);
+        } else if (type == ColorScheme.KOTLIN) {
+            highlightList = ColorScheme.TYPE_KOTLIN(colorTheme);
         } else {
             return;
         }
@@ -611,36 +613,34 @@ public class CodeEditorLayout extends LinearLayout implements TextWatcher {
     //Optimized highlighting by Editor in Github
     private void highlightText() {
         EditText textView = editText;
+        Layout layout = textView.getLayout();
+        if (layout == null || highlightList == null || highlightList.isEmpty()) {
+            return;
+        }
 
         // Get visible extent
         int top = scrollView.getScrollY();
         int height = scrollView.getHeight();
 
-        int line = textView.getLayout().getLineForVertical(top);
-        int start = textView.getLayout().getLineStart(line);
-        int first = textView.getLayout().getLineStart(line + 1);
-
-        line = textView.getLayout().getLineForVertical(top + height);
-        int end = textView.getLayout().getLineEnd(line);
-        int last = (line == 0) ? end :
-                textView.getLayout().getLineStart(line - 1);
-
-        // Move selection if outside range
-        if (textView.getSelectionStart() < start)
-            textView.setSelection(first);
-
-        if (textView.getSelectionStart() > end)
-            textView.setSelection(last);
+        int firstLine = layout.getLineForVertical(top);
+        int lastLine = layout.getLineForVertical(top + height);
+        int start = layout.getLineStart(firstLine);
+        int end = layout.getLineEnd(lastLine);
 
         // Get editable
         Editable editable = textView.getEditableText();
 
         // Get current spans
         ForegroundColorSpan[] spans =
-                editable.getSpans(0, editable.length(),/*start, end,*/ ForegroundColorSpan.class);
+                editable.getSpans(start, end, ForegroundColorSpan.class);
         // Remove spans
-        for (ForegroundColorSpan span : spans)
-            editable.removeSpan(span);
+        for (ForegroundColorSpan span : spans) {
+            int spanStart = editable.getSpanStart(span);
+            int spanEnd = editable.getSpanEnd(span);
+            if (spanStart < end && spanEnd > start) {
+                editable.removeSpan(span);
+            }
+        }
 
         Matcher matcher;
 

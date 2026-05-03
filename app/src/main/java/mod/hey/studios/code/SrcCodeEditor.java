@@ -8,6 +8,8 @@ import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.util.Pair;
 import android.view.Menu;
 import android.view.MenuItem;
@@ -25,6 +27,7 @@ import org.xml.sax.InputSource;
 
 import java.io.ByteArrayInputStream;
 import java.io.File;
+import java.io.IOException;
 import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -68,6 +71,8 @@ import pro.sketchware.utility.UI;
 
 public class SrcCodeEditor extends BaseAppCompatActivity {
     public static final String FLAG_FROM_ANDROID_MANIFEST = "from_android_manifest";
+    private static final int LARGE_FILE_HIGHLIGHT_LIMIT = 300_000;
+    private static final long DRAFT_AUTOSAVE_INTERVAL_MS = 8_000L;
     public static final List<Pair<String, Class<? extends EditorColorScheme>>> KNOWN_COLOR_SCHEMES = List.of(
             new Pair<>("Default", EditorColorScheme.class),
             new Pair<>("GitHub", SchemeGitHub.class),
@@ -83,6 +88,15 @@ public class SrcCodeEditor extends BaseAppCompatActivity {
     private boolean fromAndroidManifest;
     private String scId;
     private String activityName;
+    private String lastDraftContent = "";
+    private final Handler draftHandler = new Handler(Looper.getMainLooper());
+    private final Runnable draftAutosaveRunnable = new Runnable() {
+        @Override
+        public void run() {
+            writeRecoveryDraftIfNeeded();
+            draftHandler.postDelayed(this, DRAFT_AUTOSAVE_INTERVAL_MS);
+        }
+    };
 
     public static void loadCESettings(Context c, CodeEditor ed, String prefix) {
         loadCESettings(c, ed, prefix, false);
@@ -123,7 +137,7 @@ public class SrcCodeEditor extends BaseAppCompatActivity {
         switch (which) {
             default:
             case 0:
-                ed.setEditorLanguage(new JavaLanguage());
+                ed.setEditorLanguage(CodeEditorLanguages.loadTextMateLanguage(CodeEditorLanguages.SCOPE_NAME_JAVA));
                 languageId = 0;
                 break;
 
@@ -305,62 +319,166 @@ public class SrcCodeEditor extends BaseAppCompatActivity {
             beforeContent = FileUtil.readFile(getIntent().getStringExtra("content"));
         binding.editor.setText(beforeContent);
 
-        if (title.endsWith(".java")) {
-            binding.editor.setEditorLanguage(new JavaLanguage());
-            languageId = 0;
-        } else if (title.endsWith(".kt")) {
-            binding.editor.setEditorLanguage(CodeEditorLanguages.loadTextMateLanguage(CodeEditorLanguages.SCOPE_NAME_KOTLIN));
-            binding.editor.setColorScheme(CodeEditorColorSchemes.loadTextMateColorScheme(CodeEditorColorSchemes.THEME_DRACULA));
-            languageId = 1;
-        } else if (title.endsWith(".xml")) {
-            binding.editor.setEditorLanguage(CodeEditorLanguages.loadTextMateLanguage(CodeEditorLanguages.SCOPE_NAME_XML));
-            if (ThemeUtils.isDarkThemeEnabled(getApplicationContext())) {
-                binding.editor.setColorScheme(CodeEditorColorSchemes.loadTextMateColorScheme(CodeEditorColorSchemes.THEME_DRACULA));
-            } else {
-                binding.editor.setColorScheme(CodeEditorColorSchemes.loadTextMateColorScheme(CodeEditorColorSchemes.THEME_GITHUB));
-            }
-            languageId = 2;
-        }
+        configureLanguage(title, beforeContent);
 
         loadCESettings(this, binding.editor, "act", true);
         loadToolbar();
+        offerDraftRestoreIfAvailable();
+        lastDraftContent = binding.editor.getText().toString();
+        draftHandler.postDelayed(draftAutosaveRunnable, DRAFT_AUTOSAVE_INTERVAL_MS);
 
         UI.addSystemWindowInsetToPadding(binding.appBarLayout, true, true, true, false);
         UI.addSystemWindowInsetToMargin(binding.editor, true, false, true, true);
     }
 
     public void save() {
-        beforeContent = binding.editor.getText().toString();
+        String newContent = binding.editor.getText().toString();
+        boolean saved;
 
         if (fromAndroidManifest) {
-            String filePath = FileUtil.getExternalStorageDir() + "/.sketchware/data/" + scId + "/Injection/androidmanifest/activities_components.json";
-            if (FileUtil.isExistFile(filePath)) {
-                ArrayList<HashMap<String, Object>> activitiesComponents = getGson()
-                        .fromJson(FileUtil.readFile(filePath), Helper.TYPE_MAP_LIST);
-                for (int i = 0; i < activitiesComponents.size(); i++) {
-                    if (activitiesComponents.get(i).get("name").equals(activityName)) {
-                        activitiesComponents.get(i).put("value", beforeContent);
-                        FileUtil.writeFile(filePath, getGson().toJson(activitiesComponents));
-                        SketchwareUtil.toast("Saved");
-                        return;
-                    }
-                }
-                HashMap<String, Object> map = new HashMap<>();
-                map.put("name", activityName);
-                map.put("value", beforeContent);
-                activitiesComponents.add(map);
-                FileUtil.writeFile(filePath, getGson().toJson(activitiesComponents));
-            } else {
-                ArrayList<HashMap<String, Object>> arrayList = new ArrayList<>();
-                HashMap<String, Object> map = new HashMap<>();
-                map.put("name", activityName);
-                map.put("value", beforeContent);
-                arrayList.add(map);
-                FileUtil.writeFile(filePath, getGson().toJson(arrayList));
-            }
-        } else FileUtil.writeFile(getIntent().getStringExtra("content"), beforeContent);
+            saved = saveAndroidManifestInjection(newContent);
+        } else {
+            saved = writeEditorFile(getIntent().getStringExtra("content"), newContent);
+        }
 
-        SketchwareUtil.toast("Saved");
+        if (saved) {
+            beforeContent = newContent;
+            deleteRecoveryDraft();
+            SketchwareUtil.toast("Saved");
+        }
+    }
+
+    private boolean saveAndroidManifestInjection(String newContent) {
+        String filePath = FileUtil.getExternalStorageDir() + "/.sketchware/data/" + scId + "/Injection/androidmanifest/activities_components.json";
+        if (FileUtil.isExistFile(filePath)) {
+            ArrayList<HashMap<String, Object>> activitiesComponents = getGson()
+                    .fromJson(FileUtil.readFile(filePath), Helper.TYPE_MAP_LIST);
+            if (activitiesComponents == null) {
+                activitiesComponents = new ArrayList<>();
+            }
+            for (int i = 0; i < activitiesComponents.size(); i++) {
+                if (activitiesComponents.get(i).get("name").equals(activityName)) {
+                    activitiesComponents.get(i).put("value", newContent);
+                    return writeEditorFile(filePath, getGson().toJson(activitiesComponents));
+                }
+            }
+            HashMap<String, Object> map = new HashMap<>();
+            map.put("name", activityName);
+            map.put("value", newContent);
+            activitiesComponents.add(map);
+            return writeEditorFile(filePath, getGson().toJson(activitiesComponents));
+        } else {
+            ArrayList<HashMap<String, Object>> arrayList = new ArrayList<>();
+            HashMap<String, Object> map = new HashMap<>();
+            map.put("name", activityName);
+            map.put("value", newContent);
+            arrayList.add(map);
+            return writeEditorFile(filePath, getGson().toJson(arrayList));
+        }
+    }
+
+    private boolean writeEditorFile(String path, String content) {
+        try {
+            FileUtil.writeFileSafely(path, content);
+            return true;
+        } catch (IOException e) {
+            SketchwareUtil.toastError("Failed to save file: " + e.getMessage(), Toast.LENGTH_LONG);
+            return false;
+        }
+    }
+
+    private void configureLanguage(String title, String content) {
+        boolean largeFile = content != null && content.length() > LARGE_FILE_HIGHLIGHT_LIMIT;
+        if (title.endsWith(".java")) {
+            if (largeFile) {
+                binding.editor.setEditorLanguage(new JavaLanguage());
+            } else {
+                binding.editor.setEditorLanguage(CodeEditorLanguages.loadTextMateLanguage(CodeEditorLanguages.SCOPE_NAME_JAVA));
+                applyTextMateTheme();
+            }
+            languageId = 0;
+        } else if (title.endsWith(".kt") || title.endsWith(".kts")) {
+            if (!largeFile) {
+                binding.editor.setEditorLanguage(CodeEditorLanguages.loadTextMateLanguage(CodeEditorLanguages.SCOPE_NAME_KOTLIN));
+                applyTextMateTheme();
+            }
+            languageId = 1;
+        } else if (title.endsWith(".xml")) {
+            if (!largeFile) {
+                binding.editor.setEditorLanguage(CodeEditorLanguages.loadTextMateLanguage(CodeEditorLanguages.SCOPE_NAME_XML));
+                applyTextMateTheme();
+            }
+            languageId = 2;
+        }
+    }
+
+    private void applyTextMateTheme() {
+        binding.editor.setColorScheme(CodeEditorColorSchemes.loadTextMateColorScheme(
+                ThemeUtils.isDarkThemeEnabled(getApplicationContext())
+                        ? CodeEditorColorSchemes.THEME_DRACULA
+                        : CodeEditorColorSchemes.THEME_GITHUB
+        ));
+    }
+
+    private void offerDraftRestoreIfAvailable() {
+        File draft = getRecoveryDraftFile();
+        File source = getSourceFile();
+        if (!draft.isFile() || draft.length() == 0
+                || (source != null && source.isFile() && draft.lastModified() <= source.lastModified())) {
+            return;
+        }
+
+        new MaterialAlertDialogBuilder(this)
+                .setTitle("Restore unsaved draft?")
+                .setMessage("A newer recovery draft exists for this file.")
+                .setPositiveButton("Restore", (dialog, which) -> {
+                    binding.editor.setText(FileUtil.readFile(draft.getAbsolutePath()));
+                    lastDraftContent = binding.editor.getText().toString();
+                })
+                .setNegativeButton("Discard", (dialog, which) -> deleteRecoveryDraft())
+                .show();
+    }
+
+    private void writeRecoveryDraftIfNeeded() {
+        if (binding == null) {
+            return;
+        }
+
+        String currentContent = binding.editor.getText().toString();
+        if (currentContent.equals(beforeContent)) {
+            deleteRecoveryDraft();
+            lastDraftContent = currentContent;
+            return;
+        }
+
+        if (!currentContent.equals(lastDraftContent)) {
+            File draft = getRecoveryDraftFile();
+            FileUtil.writeFile(draft.getAbsolutePath(), currentContent);
+            lastDraftContent = currentContent;
+        }
+    }
+
+    private void deleteRecoveryDraft() {
+        File draft = getRecoveryDraftFile();
+        if (draft.exists()) {
+            FileUtil.deleteFile(draft.getAbsolutePath());
+        }
+    }
+
+    private File getRecoveryDraftFile() {
+        File draftsDirectory = new File(getCacheDir(), "editor-drafts");
+        String identity = fromAndroidManifest
+                ? "manifest:" + scId + ":" + activityName
+                : getIntent().getStringExtra("content");
+        return new File(draftsDirectory, Integer.toHexString(String.valueOf(identity).hashCode()) + ".draft");
+    }
+
+    private File getSourceFile() {
+        if (fromAndroidManifest) {
+            return new File(FileUtil.getExternalStorageDir() + "/.sketchware/data/" + scId + "/Injection/androidmanifest/activities_components.json");
+        }
+        String contentPath = getIntent().getStringExtra("content");
+        return contentPath == null ? null : new File(contentPath);
     }
 
     @Override
@@ -511,9 +629,16 @@ public class SrcCodeEditor extends BaseAppCompatActivity {
     @Override
     public void onStop() {
         super.onStop();
+        writeRecoveryDraftIfNeeded();
 
         float scaledDensity = getResources().getDisplayMetrics().scaledDensity;
         pref.edit().putInt("act_ts", (int) (binding.editor.getTextSizePx() / scaledDensity)).apply();
+    }
+
+    @Override
+    public void onDestroy() {
+        draftHandler.removeCallbacks(draftAutosaveRunnable);
+        super.onDestroy();
     }
 
     private boolean isFileInLayoutFolder() {

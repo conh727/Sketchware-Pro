@@ -77,13 +77,39 @@ public class Ix {
      * @param permissionName The {@code uses-permission} {@link XmlBuilder} tag
      */
     private void writePermission(XmlBuilder manifestTag, String permissionName) {
+        writePermission(manifestTag, permissionName, null);
+    }
+
+    /**
+     * Adds a permission to AndroidManifest with an optional maxSdkVersion cap.
+     *
+     * @param manifestTag    AndroidManifest {@link XmlBuilder} object
+     * @param permissionName The permission name for a {@code uses-permission} tag
+     * @param maxSdkVersion  The maxSdkVersion cap, or {@code null} when no cap is needed
+     */
+    private void writePermission(XmlBuilder manifestTag, String permissionName, Integer maxSdkVersion) {
         if (addedPermissions.contains(permissionName)) {
             return;
         }
         XmlBuilder usesPermissionTag = new XmlBuilder("uses-permission");
         usesPermissionTag.addAttribute("android", "name", permissionName);
+        if (maxSdkVersion != null) {
+            usesPermissionTag.addAttribute("android", "maxSdkVersion", String.valueOf(maxSdkVersion));
+        }
         manifestTag.addChildNode(usesPermissionTag);
         addedPermissions.add(permissionName);
+    }
+
+    private void writeLegacyStoragePermission(XmlBuilder manifestTag, String permissionName, int targetSdkVersion) {
+        if (Manifest.permission.READ_EXTERNAL_STORAGE.equals(permissionName) && targetSdkVersion >= 33) {
+            writePermission(manifestTag, permissionName, 32);
+            return;
+        }
+        if (Manifest.permission.WRITE_EXTERNAL_STORAGE.equals(permissionName) && targetSdkVersion >= 29) {
+            writePermission(manifestTag, permissionName, 28);
+            return;
+        }
+        writePermission(manifestTag, permissionName);
     }
 
     /**
@@ -421,10 +447,10 @@ public class Ix {
                 writePermission(a, Manifest.permission.CAMERA);
             }
             if (c.hasPermission(jq.PERMISSION_READ_EXTERNAL_STORAGE)) {
-                writePermission(a, Manifest.permission.READ_EXTERNAL_STORAGE);
+                writeLegacyStoragePermission(a, Manifest.permission.READ_EXTERNAL_STORAGE, targetSdkVersion);
             }
             if (c.hasPermission(jq.PERMISSION_WRITE_EXTERNAL_STORAGE)) {
-                writePermission(a, Manifest.permission.WRITE_EXTERNAL_STORAGE);
+                writeLegacyStoragePermission(a, Manifest.permission.WRITE_EXTERNAL_STORAGE, targetSdkVersion);
             }
             if (c.hasPermission(jq.PERMISSION_RECORD_AUDIO)) {
                 writePermission(a, Manifest.permission.RECORD_AUDIO);
@@ -437,6 +463,21 @@ public class Ix {
             }
             if (c.hasPermission(jq.PERMISSION_ACCESS_FINE_LOCATION)) {
                 writePermission(a, Manifest.permission.ACCESS_FINE_LOCATION);
+            }
+            if (c.hasPermission(jq.PERMISSION_POST_NOTIFICATIONS)) {
+                writePermission(a, "android.permission.POST_NOTIFICATIONS");
+            }
+            if (c.hasPermission(jq.PERMISSION_READ_MEDIA_IMAGES)) {
+                writePermission(a, "android.permission.READ_MEDIA_IMAGES");
+            }
+            if (c.hasPermission(jq.PERMISSION_READ_MEDIA_VIDEO)) {
+                writePermission(a, "android.permission.READ_MEDIA_VIDEO");
+            }
+            if (c.hasPermission(jq.PERMISSION_READ_MEDIA_AUDIO)) {
+                writePermission(a, "android.permission.READ_MEDIA_AUDIO");
+            }
+            if (c.hasPermission(jq.PERMISSION_READ_MEDIA_VISUAL_USER_SELECTED)) {
+                writePermission(a, "android.permission.READ_MEDIA_VISUAL_USER_SELECTED");
             }
         }
         if (FileUtil.isExistFile(fpu.getPathPermission(c.sc_id))) {
@@ -456,6 +497,7 @@ public class Ix {
         if (c.x.isFCMUsed) {
             writePermission(a, Manifest.permission.WAKE_LOCK);
             writePermission(a, "com.google.android.c2dm.permission.RECEIVE");
+            writePermission(a, "android.permission.POST_NOTIFICATIONS");
         }
         AndroidManifestInjector.getP(a, c.sc_id);
 

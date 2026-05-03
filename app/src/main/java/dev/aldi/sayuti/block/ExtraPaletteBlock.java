@@ -463,6 +463,7 @@ public class ExtraPaletteBlock {
                 return;
 
             case 5:
+                extraBlocks.permissionBlocks();
                 extraBlocks.fileBlocks();
                 logicEditor.a("FileUtil Blocks", getTitleBgColor());
                 if (!frc.getAssetsFile().isEmpty()) {

@@ -10,7 +10,9 @@ import kotlin.math.max
 import kotlin.math.min
 
 object DevicePerformancePolicy {
-    private const val LOW_MEMORY_CLASS_MB = 192
+    private const val LOW_MEMORY_CLASS_MB = 256
+    private const val LOW_AVAILABLE_MEMORY_MB = 384
+    private const val HIGH_HEAP_USAGE_PERCENT = 70
     private const val MAX_MOBILE_BUILD_THREADS = 2
 
     @JvmStatic
@@ -24,9 +26,15 @@ object DevicePerformancePolicy {
 
         val availableProcessors = max(1, Runtime.getRuntime().availableProcessors())
         val memoryClassMb = activityManager?.memoryClass ?: runtimeMaxMemoryMb()
-        val lowRamDevice = activityManager?.isLowRamDevice == true
+        val memoryInfo = activityManager?.let(::readMemoryInfo)
+        val lowRamDevice = activityManager?.isLowRamDevice == true || memoryInfo?.lowMemory == true
 
-        if (lowRamDevice || memoryClassMb <= LOW_MEMORY_CLASS_MB || availableProcessors <= 2) {
+        if (
+            lowRamDevice ||
+            memoryClassMb <= LOW_MEMORY_CLASS_MB ||
+            (memoryInfo?.availableMemoryMb ?: Int.MAX_VALUE) <= LOW_AVAILABLE_MEMORY_MB ||
+            availableProcessors <= 2
+        ) {
             return 1
         }
 
@@ -46,10 +54,50 @@ object DevicePerformancePolicy {
         )
     }
 
+    @JvmStatic
+    fun requestGcBeforeHeavyBuild(context: Context?, reason: String) {
+        if (isMemoryConstrained(context) || heapUsagePercent() >= HIGH_HEAP_USAGE_PERCENT) {
+            Runtime.getRuntime().gc()
+        }
+    }
+
+    @JvmStatic
+    fun isMemoryConstrained(context: Context?): Boolean {
+        val activityManager = context
+            ?.applicationContext
+            ?.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+        val memoryInfo = activityManager?.let(::readMemoryInfo)
+        return activityManager?.isLowRamDevice == true ||
+                memoryInfo?.lowMemory == true ||
+                (memoryInfo?.availableMemoryMb ?: Int.MAX_VALUE) <= LOW_AVAILABLE_MEMORY_MB ||
+                runtimeMaxMemoryMb() <= LOW_MEMORY_CLASS_MB
+    }
+
+    private fun readMemoryInfo(activityManager: ActivityManager): DeviceMemoryInfo {
+        val memoryInfo = ActivityManager.MemoryInfo()
+        activityManager.getMemoryInfo(memoryInfo)
+        return DeviceMemoryInfo(
+            availableMemoryMb = (memoryInfo.availMem / 1024L / 1024L).coerceAtLeast(1L).toInt(),
+            lowMemory = memoryInfo.lowMemory
+        )
+    }
+
+    private fun heapUsagePercent(): Int {
+        val runtime = Runtime.getRuntime()
+        val usedBytes = runtime.totalMemory() - runtime.freeMemory()
+        val maxBytes = runtime.maxMemory().coerceAtLeast(1L)
+        return ((usedBytes * 100L) / maxBytes).toInt()
+    }
+
     private fun runtimeMaxMemoryMb(): Int {
         val bytes = Runtime.getRuntime().maxMemory()
         return (bytes / 1024L / 1024L).coerceAtLeast(1L).toInt()
     }
+
+    private data class DeviceMemoryInfo(
+        val availableMemoryMb: Int,
+        val lowMemory: Boolean
+    )
 
     private class NamedThreadFactory(name: String) : ThreadFactory {
         private val prefix = name.ifBlank { "sketch-build" }

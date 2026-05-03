@@ -220,6 +220,7 @@ public class Jx {
             }
             addImport("android.Manifest");
             addImport("android.content.pm.PackageManager");
+            addImport("android.os.Build");
         }
         if (isAndroidStudioExport && isViewBindingEnabled) {
             addImport(packageName + ".databinding.*");
@@ -1147,8 +1148,10 @@ public class Jx {
      * Adds Local libraries' imports
      */
     private void addLocalLibraryImports() {
-        for (String value : mll.getImportLocalLibrary()) {
-            addImport(value);
+        for (String packageName : mll.getPackageNames()) {
+            if (!packageName.isEmpty() && !packageName.startsWith("android.support")) {
+                addImport(packageName.concat(".*"));
+            }
         }
     }
 }

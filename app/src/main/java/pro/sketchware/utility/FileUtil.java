@@ -37,7 +37,6 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.FileReader;
-import java.io.FileWriter;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -56,6 +55,9 @@ import java.util.zip.ZipInputStream;
 
 @SuppressWarnings("unused")
 public class FileUtil {
+    private static final String TAG = "FileUtil";
+    private static final String SAFE_SAVE_BACKUP_SUFFIX = ".bak";
+
     public static long getFileSize(File file) {
         if (file == null || !file.exists()) {
             return 0;
@@ -162,6 +164,7 @@ public class FileUtil {
     }
 
     public static String readFile(String path) {
+        recoverBackupIfMissing(path);
         createNewFileIfNotPresent(path);
 
         StringBuilder sb = new StringBuilder();
@@ -180,6 +183,7 @@ public class FileUtil {
     }
 
     public static String readFileIfExist(String path) {
+        recoverBackupIfMissing(path);
         StringBuilder sb = new StringBuilder();
         try (FileReader fr = new FileReader(path)) {
             char[] buff = new char[1024];
@@ -196,30 +200,141 @@ public class FileUtil {
     }
 
     public static void writeFile(String path, String str) {
-        createNewFileIfNotPresent(path);
-
-        try (FileWriter fileWriter = new FileWriter(path, false)) {
-            fileWriter.write(str);
-            fileWriter.flush();
+        try {
+            writeFileSafely(path, str);
         } catch (IOException e) {
-            e.printStackTrace();
+            Log.e(TAG, "Error writing file safely: " + path, e);
+        }
+    }
+
+    public static void writeFileSafely(String path, String str) throws IOException {
+        File target = new File(path);
+        File parent = target.getParentFile();
+        if (parent != null && !parent.exists() && !parent.mkdirs()) {
+            throw new IOException("Cannot create parent directory " + parent.getAbsolutePath());
+        }
+
+        String safeName = target.getName().isEmpty() ? "file" : target.getName();
+        File temp = new File(parent == null ? new File(".") : parent,
+                "." + safeName + "." + System.nanoTime() + ".tmp");
+        File backup = new File(parent == null ? new File(".") : parent,
+                safeName + SAFE_SAVE_BACKUP_SUFFIX);
+
+        try {
+            byte[] bytes = (str == null ? "" : str).getBytes(StandardCharsets.UTF_8);
+            try (FileOutputStream outputStream = new FileOutputStream(temp, false)) {
+                outputStream.write(bytes);
+                outputStream.flush();
+                syncQuietly(outputStream);
+            }
+
+            if (target.isFile()) {
+                copyFileContents(target, backup, true);
+            }
+
+            replaceWithTempFile(temp, target);
+        } catch (IOException e) {
+            if (!target.exists() && backup.isFile()) {
+                try {
+                    copyFileContents(backup, target, true);
+                } catch (IOException restoreError) {
+                    Log.e(TAG, "Failed to restore backup for " + target.getAbsolutePath(), restoreError);
+                }
+            }
+            throw e;
+        } finally {
+            if (temp.exists() && !temp.delete()) {
+                Log.w(TAG, "Failed to delete temp file: " + temp.getAbsolutePath());
+            }
         }
     }
 
     public static void copyFile(String sourcePath, String destPath) {
         if (!isExistFile(sourcePath)) return;
-        createNewFileIfNotPresent(destPath);
+        File destination = new File(destPath);
+        File parent = destination.getParentFile();
+        if (parent != null && !parent.exists() && !parent.mkdirs()) {
+            Log.e(TAG, "Cannot create parent directory: " + parent.getAbsolutePath());
+            return;
+        }
 
-        try (FileInputStream fis = new FileInputStream(sourcePath);
-             FileOutputStream fos = new FileOutputStream(destPath, false)) {
-            byte[] buffer = new byte[1024];
-            int length;
+        File temp = new File(parent == null ? new File(".") : parent,
+                "." + destination.getName() + "." + System.nanoTime() + ".tmp");
+        File backup = new File(parent == null ? new File(".") : parent,
+                destination.getName() + SAFE_SAVE_BACKUP_SUFFIX);
 
-            while ((length = fis.read(buffer)) > 0) {
-                fos.write(buffer, 0, length);
+        try {
+            copyFileContents(new File(sourcePath), temp, true);
+            if (destination.isFile()) {
+                copyFileContents(destination, backup, true);
             }
+            replaceWithTempFile(temp, destination);
         } catch (IOException e) {
-            e.printStackTrace();
+            Log.e(TAG, "Error copying file safely: " + sourcePath + " -> " + destPath, e);
+        } finally {
+            if (temp.exists() && !temp.delete()) {
+                Log.w(TAG, "Failed to delete temp file: " + temp.getAbsolutePath());
+            }
+        }
+    }
+
+    private static void recoverBackupIfMissing(String path) {
+        File target = new File(path);
+        if (target.exists()) {
+            return;
+        }
+
+        File parent = target.getParentFile();
+        File backup = new File(parent == null ? new File(".") : parent,
+                target.getName() + SAFE_SAVE_BACKUP_SUFFIX);
+        if (backup.isFile()) {
+            try {
+                copyFileContents(backup, target, true);
+            } catch (IOException e) {
+                Log.e(TAG, "Failed to recover backup for " + path, e);
+            }
+        }
+    }
+
+    private static void replaceWithTempFile(File temp, File target) throws IOException {
+        if (temp.renameTo(target)) {
+            return;
+        }
+
+        if (target.exists() && !target.delete()) {
+            throw new IOException("Cannot replace " + target.getAbsolutePath());
+        }
+
+        if (!temp.renameTo(target)) {
+            copyFileContents(temp, target, true);
+        }
+    }
+
+    private static void copyFileContents(File source, File target, boolean sync) throws IOException {
+        File parent = target.getParentFile();
+        if (parent != null && !parent.exists() && !parent.mkdirs()) {
+            throw new IOException("Cannot create parent directory " + parent.getAbsolutePath());
+        }
+
+        try (FileInputStream inputStream = new FileInputStream(source);
+             FileOutputStream outputStream = new FileOutputStream(target, false)) {
+            byte[] buffer = new byte[8192];
+            int length;
+            while ((length = inputStream.read(buffer)) > 0) {
+                outputStream.write(buffer, 0, length);
+            }
+            outputStream.flush();
+            if (sync) {
+                syncQuietly(outputStream);
+            }
+        }
+    }
+
+    private static void syncQuietly(FileOutputStream outputStream) {
+        try {
+            outputStream.getFD().sync();
+        } catch (IOException e) {
+            Log.w(TAG, "File sync was not completed by storage backend", e);
         }
     }
 

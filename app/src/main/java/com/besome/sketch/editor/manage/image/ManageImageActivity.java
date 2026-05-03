@@ -10,6 +10,9 @@ import android.view.View;
 import android.view.ViewGroup;
 
 import androidx.annotation.NonNull;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentManager;
 import androidx.fragment.app.FragmentPagerAdapter;
@@ -35,7 +38,8 @@ public class ManageImageActivity extends BaseAppCompatActivity implements ViewPa
 
     public static int getImageGridColumnCount(Context context) {
         var displayMetrics = context.getResources().getDisplayMetrics();
-        return (int) (displayMetrics.widthPixels / displayMetrics.density) / 100;
+        int widthDp = (int) (displayMetrics.widthPixels / displayMetrics.density);
+        return Math.min(6, Math.max(2, widthDp / 110));
     }
 
     @Override
@@ -78,6 +82,7 @@ public class ManageImageActivity extends BaseAppCompatActivity implements ViewPa
         super.onCreate(savedInstanceState);
         binding = ManageImageBinding.inflate(getLayoutInflater());
         setContentView(binding.getRoot());
+        applySystemBarInsets();
 
         if (!super.isStoragePermissionGranted()) {
             finish();
@@ -100,6 +105,43 @@ public class ManageImageActivity extends BaseAppCompatActivity implements ViewPa
         binding.viewPager.setOffscreenPageLimit(2);
         binding.viewPager.addOnPageChangeListener(this);
         binding.tabLayout.setupWithViewPager(binding.viewPager);
+    }
+
+    private void applySystemBarInsets() {
+        int contentPaddingBottom = binding.contentLayout.getPaddingBottom();
+        int fabMarginBottom = getBottomMargin(binding.fab);
+        int importMarginBottom = getBottomMargin(binding.layoutBtnImport);
+        int groupMarginBottom = getBottomMargin(binding.layoutBtnGroup);
+
+        ViewCompat.setOnApplyWindowInsetsListener(binding.getRoot(), (view, insets) -> {
+            Insets systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
+            binding.contentLayout.setPadding(
+                    binding.contentLayout.getPaddingLeft(),
+                    binding.contentLayout.getPaddingTop(),
+                    binding.contentLayout.getPaddingRight(),
+                    contentPaddingBottom + systemBars.bottom
+            );
+            setBottomMargin(binding.fab, fabMarginBottom + systemBars.bottom);
+            setBottomMargin(binding.layoutBtnImport, importMarginBottom + systemBars.bottom);
+            setBottomMargin(binding.layoutBtnGroup, groupMarginBottom + systemBars.bottom);
+            return insets;
+        });
+    }
+
+    private int getBottomMargin(View view) {
+        ViewGroup.LayoutParams layoutParams = view.getLayoutParams();
+        if (layoutParams instanceof ViewGroup.MarginLayoutParams marginLayoutParams) {
+            return marginLayoutParams.bottomMargin;
+        }
+        return 0;
+    }
+
+    private void setBottomMargin(View view, int bottomMargin) {
+        ViewGroup.LayoutParams layoutParams = view.getLayoutParams();
+        if (layoutParams instanceof ViewGroup.MarginLayoutParams marginLayoutParams) {
+            marginLayoutParams.bottomMargin = bottomMargin;
+            view.setLayoutParams(marginLayoutParams);
+        }
     }
 
     @Override

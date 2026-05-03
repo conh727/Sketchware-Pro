@@ -10,6 +10,10 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
+
 import a.a.a.mB;
 import a.a.a.wB;
 import pro.sketchware.R;
@@ -48,12 +52,31 @@ public class BaseDialogActivity extends BaseAppCompatActivity {
         dialogDefaultButton = findViewById(R.id.common_dialog_default_button);
         r = findViewById(R.id.common_dialog_ok_button);
         s = findViewById(R.id.common_dialog_cancel_button);
+        applyDialogInsets();
         dialogContainerView.setOnClickListener(v -> {
             if (!mB.a()) {
                 finish();
             }
         });
         dialogIcon.setVisibility(View.GONE);
+    }
+
+    private void applyDialogInsets() {
+        int paddingStart = dialogContainerView.getPaddingStart();
+        int paddingTop = dialogContainerView.getPaddingTop();
+        int paddingEnd = dialogContainerView.getPaddingEnd();
+        int paddingBottom = dialogContainerView.getPaddingBottom();
+
+        ViewCompat.setOnApplyWindowInsetsListener(dialogContainerView, (view, insets) -> {
+            Insets systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
+            view.setPaddingRelative(
+                    paddingStart,
+                    paddingTop + systemBars.top,
+                    paddingEnd,
+                    paddingBottom + systemBars.bottom
+            );
+            return insets;
+        });
     }
 
     @Override

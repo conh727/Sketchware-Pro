@@ -6,6 +6,7 @@ import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Rect;
 import android.graphics.Typeface;
+import android.text.Layout;
 import android.util.AttributeSet;
 
 import androidx.appcompat.widget.AppCompatEditText;
@@ -26,6 +27,7 @@ public class CodeEditorEditText extends AppCompatEditText {
     private Paint highlightPaint;
     private Rect rect;
     private Paint paint;
+    private int lastLineNumberPadding = -1;
 
     public CodeEditorEditText(Context context) {
         super(context);
@@ -92,44 +94,69 @@ public class CodeEditorEditText extends AppCompatEditText {
 
     @Override
     protected void onDraw(Canvas canvas) {
+        Layout layout = getLayout();
+        if (layout == null) {
+            super.onDraw(canvas);
+            return;
+        }
+
         if (lineHighlightEnabled) {
-            int lineNumber = getLayout().getLineForOffset(getSelectionStart());
+            int lineNumber = layout.getLineForOffset(getSelectionStart());
             getLineBounds(lineNumber, lineBounds);
 
             canvas.drawRect(lineBounds, highlightPaint);
         }
 
         if (LINES) {
-
+            int firstVisibleLine = Math.max(0, layout.getLineForVertical(getScrollY()));
+            int lastVisibleLine = Math.min(getLineCount() - 1,
+                    layout.getLineForVertical(getScrollY() + getHeight()));
+            int lineNumber = countLogicalLineNumber(layout.getLineStart(firstVisibleLine));
             int baseline;
-            int lineCount = getLineCount();
-            int lineNumber = 1;
 
-            for (int i = 0; i < lineCount; ++i) {
+            for (int i = firstVisibleLine; i <= lastVisibleLine; ++i) {
+                int lineStart = layout.getLineStart(i);
                 baseline = getLineBounds(i, null);
-                if (i == 0) {
-                    canvas.drawText("" + lineNumber, rect.left + 10, baseline, paint);
-                    ++lineNumber;
-                } else if (getText().charAt(getLayout().getLineStart(i) - 1) == '\n') {
+                if (i == 0 || lineStart == 0 || getText().charAt(lineStart - 1) == '\n') {
                     canvas.drawText("" + lineNumber, rect.left + 10, baseline, paint);
                     ++lineNumber;
                 }
             }
 
+            int lineCount = getLineCount();
+            int targetPadding;
             if (lineCount < 100) {
-                setPadding(80, getPaddingTop(), getPaddingRight(), getPaddingBottom());
+                targetPadding = 80;
             } else if (lineCount < 1000) {
-                setPadding(90, getPaddingTop(), getPaddingRight(), getPaddingBottom());
+                targetPadding = 90;
             } else if (lineCount < 10000) {
-                setPadding(100, getPaddingTop(), getPaddingRight(), getPaddingBottom());
+                targetPadding = 100;
             } else if (lineCount < 100000) {
-                setPadding(110, getPaddingTop(), getPaddingRight(), getPaddingBottom());
+                targetPadding = 110;
+            } else {
+                targetPadding = 120;
+            }
+
+            if (targetPadding != lastLineNumberPadding) {
+                setPadding(targetPadding, getPaddingTop(), getPaddingRight(), getPaddingBottom());
+                lastLineNumberPadding = targetPadding;
             }
         }
 
         super.onDraw(canvas);
     }
 
+    private int countLogicalLineNumber(int offset) {
+        int lineNumber = 1;
+        CharSequence text = getText();
+        int max = Math.min(offset, text.length());
+        for (int i = 0; i < max; i++) {
+            if (text.charAt(i) == '\n') {
+                lineNumber++;
+            }
+        }
+        return lineNumber;
+    }
 
     public void setLineHighlightColor(int color) {
         highlightPaint.setColor(color);

@@ -13,6 +13,7 @@ public class ColorScheme {
 
     public static final int JAVA = 1;
     public static final int XML = 2;
+    public static final int KOTLIN = 3;
 
     final Pattern pattern;
     final int color;
@@ -42,6 +43,13 @@ public class ColorScheme {
         return a;
     }
 
+    public static ArrayList<ColorScheme> KOTLIN() {
+        ColorScheme s = new ColorScheme(null, KOTLIN);
+        ArrayList<ColorScheme> a = new ArrayList<>();
+        a.add(s);
+        return a;
+    }
+
     protected static ArrayList<ColorScheme> TYPE_JAVA(ColorTheme theme) {
         ArrayList<ColorScheme> list = new ArrayList<>();
 
@@ -51,10 +59,31 @@ public class ColorScheme {
         list.add(new ColorScheme(Pattern.compile("\\b([A-Z]\\w+)\\b"),
                 theme.classColor()));
 
-        list.add(new ColorScheme(Pattern.compile("[(),;<>{}*]*"),
+        list.add(new ColorScheme(Pattern.compile("[(),;<>{}*]+"),
                 theme.symbolsColor()));
 
         list.add(new ColorScheme(Pattern.compile("\"(.*?)\"|'(.*?)'|\\b([0-9]+)\\b"),
+                theme.stringsNumbersColor()));
+
+        list.add(new ColorScheme(Pattern.compile("/\\*(?:.|[\\n\\r])*?\\*/|//.*"),
+                theme.commentsColor()));
+
+        return list;
+    }
+
+    protected static ArrayList<ColorScheme> TYPE_KOTLIN(ColorTheme theme) {
+        ArrayList<ColorScheme> list = new ArrayList<>();
+
+        list.add(new ColorScheme(Pattern.compile("\\b(package|import|class|interface|object|data|sealed|enum|fun|val|var|constructor|init|companion|override|private|protected|public|internal|return|if|else|when|for|while|do|try|catch|finally|throw|in|is|as|this|super|true|false|null)\\b"),
+                theme.primaryColor()));
+
+        list.add(new ColorScheme(Pattern.compile("\\b([A-Z]\\w+)\\b"),
+                theme.classColor()));
+
+        list.add(new ColorScheme(Pattern.compile("[(),;<>{}*]+"),
+                theme.symbolsColor()));
+
+        list.add(new ColorScheme(Pattern.compile("\"(?:\\\\.|[^\"\\\\])*\"|'(?:\\\\.|[^'\\\\])*'|\\b([0-9]+)\\b"),
                 theme.stringsNumbersColor()));
 
         list.add(new ColorScheme(Pattern.compile("/\\*(?:.|[\\n\\r])*?\\*/|//.*"),
@@ -69,7 +98,7 @@ public class ColorScheme {
         list.add(new ColorScheme(Pattern.compile("<(/)?[A-Za-z_.]+(/)?(>)?"),
                 theme.classColor()));
 
-        list.add(new ColorScheme(Pattern.compile("[(),;<>{}*]*"),
+        list.add(new ColorScheme(Pattern.compile("[(),;<>{}*]+"),
                 theme.symbolsColor()));
 
         list.add(new ColorScheme(Pattern.compile("\"(.*?)\"|'(.*?)'"),

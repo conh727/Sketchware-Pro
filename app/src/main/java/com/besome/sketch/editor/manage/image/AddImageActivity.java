@@ -3,10 +3,10 @@ package com.besome.sketch.editor.manage.image;
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.Intent;
+import android.graphics.Bitmap;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
-import android.provider.MediaStore;
 import android.view.View;
 import android.view.animation.AnimationUtils;
 import android.widget.CheckBox;
@@ -29,12 +29,13 @@ import a.a.a.MA;
 import a.a.a.Op;
 import a.a.a.PB;
 import a.a.a.bB;
-import a.a.a.iB;
 import a.a.a.oB;
 import a.a.a.uq;
 import a.a.a.yy;
 import mod.hey.studios.util.Helper;
 import pro.sketchware.R;
+import pro.sketchware.utility.ImageImportFileResolver;
+import pro.sketchware.utility.SafeImageUtils;
 
 public class AddImageActivity extends BaseDialogActivity implements View.OnClickListener {
     private ArrayList<ProjectResourceBean> existingImages;
@@ -79,6 +80,10 @@ public class AddImageActivity extends BaseDialogActivity implements View.OnClick
         if (requestCode == 215 && preview != null) {
             preview.setEnabled(true);
             if (resultCode == RESULT_OK) {
+                if (data == null) {
+                    showImageLoadError();
+                    return;
+                }
                 tv_add_photo.setVisibility(View.GONE);
                 imageRotationDegrees = 0;
                 imageScaleY = 1;
@@ -211,7 +216,19 @@ public class AddImageActivity extends BaseDialogActivity implements View.OnClick
     }
 
     private void refreshPreview() {
-        preview.setImageBitmap(iB.a(iB.a(iB.a(imageFilePath, 1024, 1024), imageExifOrientation), imageRotationDegrees, imageScaleX, imageScaleY));
+        Bitmap bitmap = SafeImageUtils.decodeTransformedPreview(
+                imageFilePath,
+                imageExifOrientation,
+                imageRotationDegrees,
+                imageScaleX,
+                imageScaleY,
+                1024
+        );
+        if (bitmap != null) {
+            preview.setImageBitmap(bitmap);
+        } else {
+            showImageLoadError();
+        }
     }
 
     private void save() {
@@ -236,8 +253,10 @@ public class AddImageActivity extends BaseDialogActivity implements View.OnClick
 
     private void pickImages(boolean allowMultiple) {
         try {
-            Intent intent = new Intent(Intent.ACTION_PICK, MediaStore.Images.Media.EXTERNAL_CONTENT_URI);
+            Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+            intent.addCategory(Intent.CATEGORY_OPENABLE);
             intent.setType("image/*");
+            intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
             if (allowMultiple) {
                 intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
             }
@@ -248,21 +267,23 @@ public class AddImageActivity extends BaseDialogActivity implements View.OnClick
     }
 
     private void setImageFromFile(String path) {
+        if (path == null || path.isEmpty()) {
+            showImageLoadError();
+            return;
+        }
         imageFilePath = path;
-        preview.setImageBitmap(iB.a(path, 1024, 1024));
+        imageExifOrientation = SafeImageUtils.readExifRotation(path);
         int indexOfFilenameExtension = path.lastIndexOf(".");
         if (path.endsWith(".9.png")) {
             indexOfFilenameExtension = path.lastIndexOf(".9.png");
         }
+        if (indexOfFilenameExtension <= path.lastIndexOf(File.separator)) {
+            indexOfFilenameExtension = path.length();
+        }
         if (ed_input_edittext != null && (ed_input_edittext.getText() == null || ed_input_edittext.getText().length() <= 0)) {
             ed_input_edittext.setText(path.substring(path.lastIndexOf("/") + 1, indexOfFilenameExtension));
         }
-        try {
-            imageExifOrientation = iB.a(path);
-            refreshPreview();
-        } catch (Exception e) {
-            e.printStackTrace();
-        }
+        refreshPreview();
         s();
     }
 
@@ -309,10 +330,31 @@ public class AddImageActivity extends BaseDialogActivity implements View.OnClick
     }
 
     private void setImageFromUri(Uri uri) {
-        String filePath;
-        if (uri != null && (filePath = HB.a(this, uri)) != null) {
+        String filePath = resolveImagePath(uri);
+        if (filePath != null) {
             setImageFromFile(filePath);
+        } else {
+            showImageLoadError();
         }
+    }
+
+    private String resolveImagePath(Uri uri) {
+        if (uri == null) {
+            return null;
+        }
+        String filePath = HB.a(getApplicationContext(), uri);
+        if (filePath != null) {
+            return filePath;
+        }
+        return ImageImportFileResolver.copyToCache(getApplicationContext(), uri);
+    }
+
+    private int getOutputRotationDegrees() {
+        return SafeImageUtils.normalizeRotation(imageExifOrientation + imageRotationDegrees);
+    }
+
+    private void showImageLoadError() {
+        bB.b(this, getString(R.string.common_error_an_error_occurred), bB.TOAST_NORMAL).show();
     }
 
     private void handleImagePickClipData(ClipData clipData) {
@@ -367,7 +409,7 @@ public class AddImageActivity extends BaseDialogActivity implements View.OnClick
                                 Helper.getText(activity.ed_input_edittext).trim(), activity.imageFilePath);
                         image.savedPos = 1;
                         image.isNew = true;
-                        image.rotate = activity.imageRotationDegrees;
+                        image.rotate = activity.getOutputRotationDegrees();
                         image.flipVertical = activity.imageScaleY;
                         image.flipHorizontal = activity.imageScaleX;
                         if (activity.chk_collection.isChecked()) {
@@ -376,7 +418,7 @@ public class AddImageActivity extends BaseDialogActivity implements View.OnClick
                         activity.images.add(image);
                     } else if (!activity.B) {
                         var image = activity.image;
-                        image.rotate = activity.imageRotationDegrees;
+                        image.rotate = activity.getOutputRotationDegrees();
                         image.flipHorizontal = activity.imageScaleX;
                         image.flipVertical = activity.imageScaleY;
                         image.isEdited = true;
@@ -384,7 +426,7 @@ public class AddImageActivity extends BaseDialogActivity implements View.OnClick
                         var image = activity.image;
                         image.resFullName = activity.imageFilePath;
                         image.savedPos = 1;
-                        image.rotate = activity.imageRotationDegrees;
+                        image.rotate = activity.getOutputRotationDegrees();
                         image.flipVertical = activity.imageScaleY;
                         image.flipHorizontal = activity.imageScaleX;
                         image.isEdited = true;
@@ -395,18 +437,21 @@ public class AddImageActivity extends BaseDialogActivity implements View.OnClick
                     while (i < activity.pickedImageUris.size()) {
                         var uri = activity.pickedImageUris.get(i);
                         var imageName = Helper.getText(activity.ed_input_edittext).trim() + "_" + ++i;
-                        var imageFilePath = HB.a(activity.getApplicationContext(), uri);
+                        var imageFilePath = activity.resolveImagePath(uri);
                         if (imageFilePath == null) {
-                            return;
+                            continue;
                         }
                         var image = new ProjectResourceBean(ProjectResourceBean.PROJECT_RES_TYPE_FILE,
                                 imageName, imageFilePath);
                         image.savedPos = 1;
                         image.isNew = true;
-                        image.rotate = iB.a(imageFilePath);
+                        image.rotate = SafeImageUtils.readExifRotation(imageFilePath);
                         image.flipVertical = 1;
                         image.flipHorizontal = 1;
                         toAdd.add(image);
+                    }
+                    if (toAdd.isEmpty()) {
+                        throw new By(activity.getString(R.string.common_error_an_error_occurred));
                     }
                     if (activity.chk_collection.isChecked()) {
                         Op.g().a(activity.sc_id, toAdd, true);

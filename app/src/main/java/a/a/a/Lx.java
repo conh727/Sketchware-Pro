@@ -95,7 +95,7 @@ public class Lx {
         }
 
         if (metadata.isFirebaseEnabled) {
-            content.append("implementation platform('com.google.firebase:firebase-bom:34.1.0')\r\n");
+            content.append("implementation platform('com.google.firebase:firebase-bom:34.12.0')\r\n");
         }
 
         if (isLibraryNotExcluded(BuiltInLibraries.FIREBASE_AUTH, excludedLibraries) && metadata.isFirebaseAuthUsed) {
@@ -156,11 +156,11 @@ public class Lx {
         }
 
         if (isLibraryNotExcluded(BuiltInLibraries.PLAY_SERVICES_AUTH, excludedLibraries) && extraMetadata.isFBGoogleUsed) {
-            content.append("implementation 'com.google.android.gms:play-services-auth:19.0.0'");
+            content.append("implementation 'com.google.android.gms:play-services-auth:19.0.0'\r\n");
         }
 
         if (isLibraryNotExcluded(BuiltInLibraries.FIREBASE_MESSAGING, excludedLibraries) && extraMetadata.isFCMUsed) {
-            content.append("implementation 'com.google.firebase:firebase-messaging'");
+            content.append("implementation 'com.google.firebase:firebase-messaging'\r\n");
         }
 
         String sc_id = metadata.sc_id;
@@ -694,7 +694,7 @@ public class Lx {
                     break;
 
                 case "FirebaseCloudMessage":
-                    fieldDeclaration += "\r\nprivate OnCompleteListener " + typeInstanceName + "_onCompleteListener;";
+                    fieldDeclaration += "\r\nprivate OnCompleteListener<String> " + typeInstanceName + "_onCompleteListener;";
                     break;
 
                 case "PhoneAuthProvider.OnVerificationStateChangedCallbacks":

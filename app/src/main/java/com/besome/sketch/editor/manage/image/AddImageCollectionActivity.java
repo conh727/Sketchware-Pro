@@ -2,10 +2,10 @@ package com.besome.sketch.editor.manage.image;
 
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.graphics.Bitmap;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
-import android.provider.MediaStore;
 import android.view.View;
 import android.view.animation.AnimationUtils;
 import android.widget.CheckBox;
@@ -28,13 +28,14 @@ import a.a.a.MA;
 import a.a.a.Op;
 import a.a.a.PB;
 import a.a.a.bB;
-import a.a.a.iB;
 import a.a.a.mB;
 import a.a.a.uq;
 import a.a.a.wq;
 import a.a.a.yy;
 import mod.hey.studios.util.Helper;
 import pro.sketchware.R;
+import pro.sketchware.utility.ImageImportFileResolver;
+import pro.sketchware.utility.SafeImageUtils;
 
 public class AddImageCollectionActivity extends BaseDialogActivity implements View.OnClickListener {
 
@@ -87,6 +88,10 @@ public class AddImageCollectionActivity extends BaseDialogActivity implements Vi
         if (requestCode == 215 && preview != null) {
             preview.setEnabled(true);
             if (resultCode == RESULT_OK) {
+                if (data == null) {
+                    showImageLoadError();
+                    return;
+                }
                 imageRotationDegrees = 0;
                 imageScaleY = 1;
                 imageScaleX = 1;
@@ -195,8 +200,10 @@ public class AddImageCollectionActivity extends BaseDialogActivity implements Vi
 
     private void pickImage() {
         try {
-            Intent intent = new Intent(Intent.ACTION_PICK, MediaStore.Images.Media.EXTERNAL_CONTENT_URI);
+            Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+            intent.addCategory(Intent.CATEGORY_OPENABLE);
             intent.setType("image/*");
+            intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
             startActivityForResult(Intent.createChooser(intent, getString(R.string.common_word_choose)), 215);
         } catch (ActivityNotFoundException unused) {
             bB.b(this, getString(R.string.common_error_activity_not_found), bB.TOAST_NORMAL).show();
@@ -204,7 +211,19 @@ public class AddImageCollectionActivity extends BaseDialogActivity implements Vi
     }
 
     private void refreshPreview() {
-        preview.setImageBitmap(iB.a(iB.a(iB.a(imageFilePath, 1024, 1024), imageExifOrientation), imageRotationDegrees, imageScaleX, imageScaleY));
+        Bitmap bitmap = SafeImageUtils.decodeTransformedPreview(
+                imageFilePath,
+                imageExifOrientation,
+                imageRotationDegrees,
+                imageScaleX,
+                imageScaleY,
+                1024
+        );
+        if (bitmap != null) {
+            preview.setImageBitmap(bitmap);
+        } else {
+            showImageLoadError();
+        }
     }
 
     private void save() {
@@ -239,21 +258,23 @@ public class AddImageCollectionActivity extends BaseDialogActivity implements Vi
     }
 
     private void setImageFromFile(String path) {
+        if (path == null || path.isEmpty()) {
+            showImageLoadError();
+            return;
+        }
         imageFilePath = path;
-        preview.setImageBitmap(iB.a(path, 1024, 1024));
+        imageExifOrientation = SafeImageUtils.readExifRotation(path);
         int indexOfFilenameExtension = path.lastIndexOf(".");
         if (path.endsWith(".9.png")) {
             indexOfFilenameExtension = path.lastIndexOf(".9.png");
         }
+        if (indexOfFilenameExtension <= path.lastIndexOf(File.separator)) {
+            indexOfFilenameExtension = path.length();
+        }
         if (ed_input_edittext != null && (ed_input_edittext.getText() == null || ed_input_edittext.getText().length() <= 0)) {
             ed_input_edittext.setText(path.substring(path.lastIndexOf("/") + 1, indexOfFilenameExtension));
         }
-        try {
-            imageExifOrientation = iB.a(path);
-            refreshPreview();
-        } catch (Exception e) {
-            e.printStackTrace();
-        }
+        refreshPreview();
         t();
     }
 
@@ -268,10 +289,31 @@ public class AddImageCollectionActivity extends BaseDialogActivity implements Vi
     }
 
     private void setImageFromUri(Uri uri) {
-        String filePath;
-        if (uri != null && (filePath = HB.a(this, uri)) != null) {
+        String filePath = resolveImagePath(uri);
+        if (filePath != null) {
             setImageFromFile(filePath);
+        } else {
+            showImageLoadError();
         }
+    }
+
+    private String resolveImagePath(Uri uri) {
+        if (uri == null) {
+            return null;
+        }
+        String filePath = HB.a(getApplicationContext(), uri);
+        if (filePath != null) {
+            return filePath;
+        }
+        return ImageImportFileResolver.copyToCache(getApplicationContext(), uri);
+    }
+
+    private int getOutputRotationDegrees() {
+        return SafeImageUtils.normalizeRotation(imageExifOrientation + imageRotationDegrees);
+    }
+
+    private void showImageLoadError() {
+        bB.b(this, getString(R.string.common_error_an_error_occurred), bB.TOAST_NORMAL).show();
     }
 
     private String a(ProjectResourceBean projectResourceBean) {
@@ -307,7 +349,7 @@ public class AddImageCollectionActivity extends BaseDialogActivity implements Vi
                             Helper.getText(activity.ed_input_edittext).trim(), activity.imageFilePath);
                     image.savedPos = 1;
                     image.isNew = true;
-                    image.rotate = activity.imageRotationDegrees;
+                    image.rotate = activity.getOutputRotationDegrees();
                     image.flipVertical = activity.imageScaleY;
                     image.flipHorizontal = activity.imageScaleX;
                     Op.g().a(activity.sc_id, image);

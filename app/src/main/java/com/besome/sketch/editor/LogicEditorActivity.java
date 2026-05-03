@@ -129,6 +129,7 @@ import pro.sketchware.databinding.ImagePickerItemBinding;
 import pro.sketchware.databinding.SearchWithRecyclerViewBinding;
 import pro.sketchware.menu.ExtraMenuBean;
 import pro.sketchware.utility.FilePathUtil;
+import pro.sketchware.utility.SafeProjectSave;
 import pro.sketchware.utility.SvgUtils;
 
 @SuppressLint({"ClickableViewAccessibility", "RtlHardcoded", "SetTextI18n", "DefaultLocale", "MissingSuperCall", "MissingInflatedId"})
@@ -2514,6 +2515,7 @@ public class LogicEditorActivity extends BaseAppCompatActivity implements View.O
         @Override
         public void b() {
             publishProgress("Now saving..");
+            SafeProjectSave.snapshot(activity.get().scId);
             activity.get().E();
         }
     }

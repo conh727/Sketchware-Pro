@@ -60,6 +60,25 @@ public class ExtraBlocks {
         arrayList.add(addBlock("removePermission", " ", "", "", "#493F5A", "Permission Command Block: remove %m.Permission"));
         arrayList.add(addBlock("addCustomVariable", " ", "", "", "#493F5A", "Custom Variable Block: add variable %s"));
         arrayList.add(addBlock("addInitializer", " ", "", "", "#493F5A", "Initializer Block: add initializer %s"));
+        // Android 13/14 runtime permission helpers
+        arrayList.add(addBlock("permissionHasPostNotifications", "b", "",
+                "(android.os.Build.VERSION.SDK_INT < 33 || getApplicationContext().checkSelfPermission(\"android.permission.POST_NOTIFICATIONS\") == android.content.pm.PackageManager.PERMISSION_GRANTED)",
+                "#493F5A", "notification permission granted"));
+        arrayList.add(addBlock("permissionRequestPostNotifications", " ", "",
+                "if (android.os.Build.VERSION.SDK_INT >= 33) {\r\nrequestPermissions(new String[] {\"android.permission.POST_NOTIFICATIONS\"}, 10010);\r\n}",
+                "#493F5A", "request notification permission"));
+        arrayList.add(addBlock("permissionHasPhotosAndVideos", "b", "",
+                "(android.os.Build.VERSION.SDK_INT < 33 || getApplicationContext().checkSelfPermission(\"android.permission.READ_MEDIA_IMAGES\") == android.content.pm.PackageManager.PERMISSION_GRANTED || getApplicationContext().checkSelfPermission(\"android.permission.READ_MEDIA_VIDEO\") == android.content.pm.PackageManager.PERMISSION_GRANTED || (android.os.Build.VERSION.SDK_INT >= 34 && getApplicationContext().checkSelfPermission(\"android.permission.READ_MEDIA_VISUAL_USER_SELECTED\") == android.content.pm.PackageManager.PERMISSION_GRANTED))",
+                "#493F5A", "photos or videos permission granted"));
+        arrayList.add(addBlock("permissionRequestPhotosAndVideos", " ", "",
+                "if (android.os.Build.VERSION.SDK_INT >= 34) {\r\nrequestPermissions(new String[] {\"android.permission.READ_MEDIA_IMAGES\", \"android.permission.READ_MEDIA_VIDEO\", \"android.permission.READ_MEDIA_VISUAL_USER_SELECTED\"}, 10011);\r\n} else if (android.os.Build.VERSION.SDK_INT >= 33) {\r\nrequestPermissions(new String[] {\"android.permission.READ_MEDIA_IMAGES\", \"android.permission.READ_MEDIA_VIDEO\"}, 10011);\r\n} else if (android.os.Build.VERSION.SDK_INT >= 23) {\r\nrequestPermissions(new String[] {\"android.permission.READ_EXTERNAL_STORAGE\"}, 10011);\r\n}",
+                "#493F5A", "request photos and videos permission"));
+        arrayList.add(addBlock("permissionHasAudioMedia", "b", "",
+                "(android.os.Build.VERSION.SDK_INT < 33 || getApplicationContext().checkSelfPermission(\"android.permission.READ_MEDIA_AUDIO\") == android.content.pm.PackageManager.PERMISSION_GRANTED)",
+                "#493F5A", "audio media permission granted"));
+        arrayList.add(addBlock("permissionRequestAudioMedia", " ", "",
+                "if (android.os.Build.VERSION.SDK_INT >= 33) {\r\nrequestPermissions(new String[] {\"android.permission.READ_MEDIA_AUDIO\"}, 10012);\r\n} else if (android.os.Build.VERSION.SDK_INT >= 23) {\r\nrequestPermissions(new String[] {\"android.permission.READ_EXTERNAL_STORAGE\"}, 10012);\r\n}",
+                "#493F5A", "request audio media permission"));
         //OtpView Blocks
         arrayList.add(addBlock("otpViewSetFieldCount", " ", "", "%1$s.setFieldCount(%2$s);", "#4a6cd4", "%m.otpview setFieldCount %d"));
         arrayList.add(addBlock("otpViewSetOTPText", " ", "", "%1$s.setOTPText(%2$s);", "#4a6cd4", "%m.otpview setOTPText %s"));
@@ -163,5 +182,15 @@ public class ExtraBlocks {
             logicEditor.a("s", "fileGetPath");
             logicEditor.a("b", "fileIsHidden");
         }
+    }
+
+    public void permissionBlocks() {
+        logicEditor.a("Android 13/14 Permissions", 0xff555555);
+        logicEditor.a("b", "permissionHasPostNotifications");
+        logicEditor.a(" ", "permissionRequestPostNotifications");
+        logicEditor.a("b", "permissionHasPhotosAndVideos");
+        logicEditor.a(" ", "permissionRequestPhotosAndVideos");
+        logicEditor.a("b", "permissionHasAudioMedia");
+        logicEditor.a(" ", "permissionRequestAudioMedia");
     }
 }
