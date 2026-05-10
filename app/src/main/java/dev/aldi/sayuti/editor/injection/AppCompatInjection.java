@@ -12,6 +12,7 @@ import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Locale;
 
 import a.a.a.jq;
 import mod.hey.studios.util.Helper;
@@ -79,7 +80,7 @@ public class AppCompatInjection {
 
             for (Map<String, Object> injection : Objects.requireNonNull(projectInjections.get(projectFile.fileName))) {
                 Object value;
-                if (str.toLowerCase().equals(injection.get("type")) && (value = injection.get("value")) instanceof String) {
+                if (str.toLowerCase(Locale.ROOT).equals(injection.get("type")) && (value = injection.get("value")) instanceof String) {
                     nx.addAttributeValue((String) value);
                 }
             }

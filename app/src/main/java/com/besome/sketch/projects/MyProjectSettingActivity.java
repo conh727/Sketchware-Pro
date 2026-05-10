@@ -32,6 +32,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.Locale;
 
 import a.a.a.GB;
 import a.a.a.MA;
@@ -171,7 +172,7 @@ public class MyProjectSettingActivity extends BaseAppCompatActivity implements V
             if (sc_id == null || sc_id.isEmpty()) {
                 sc_id = lC.b();
                 newProjectName = lC.c();
-                newProjectPackageName = "com.my." + newProjectName.toLowerCase();
+                newProjectPackageName = "com.my." + newProjectName.toLowerCase(Locale.ROOT);
             }
             binding.etPackageName.setText(newProjectPackageName);
             binding.etProjectName.setText(newProjectName);
@@ -552,6 +553,8 @@ public class MyProjectSettingActivity extends BaseAppCompatActivity implements V
                 ProjectSettings projectSettings = new ProjectSettings(sc_id);
                 projectSettings.setValue(ProjectSettings.SETTING_NEW_XML_COMMAND, ProjectSettings.SETTING_GENERIC_VALUE_TRUE);
                 projectSettings.setValue(ProjectSettings.SETTING_ENABLE_VIEWBINDING, ProjectSettings.SETTING_GENERIC_VALUE_TRUE);
+                projectSettings.setValue(ProjectSettings.SETTING_SOURCE_LANGUAGE, ProjectSettings.SETTING_SOURCE_LANGUAGE_KOTLIN);
+                projectSettings.setValue(ProjectSettings.SETTING_ENABLE_KOTLIN_COROUTINES, ProjectSettings.SETTING_GENERIC_VALUE_TRUE);
 
             }
             try {

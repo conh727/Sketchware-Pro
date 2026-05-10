@@ -7,6 +7,7 @@ import android.os.Process
 import android.util.Log
 import com.besome.sketch.tools.CollectErrorActivity
 import dagger.hilt.android.HiltAndroidApp
+import pro.sketchware.storage.StoragePaths
 import pro.sketchware.utility.theme.ThemeManager
 import kotlin.system.exitProcess
 
@@ -20,6 +21,7 @@ class SketchApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         appContext = applicationContext
+        StoragePaths.init(this)
         Thread.setDefaultUncaughtExceptionHandler { _, throwable ->
             val intent = Intent(getApplicationContext(), CollectErrorActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK

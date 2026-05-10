@@ -24,6 +24,8 @@ import java.util.Map;
 import java.util.regex.Pattern;
 
 import mod.hey.studios.build.BuildSettings;
+import mod.hey.studios.compiler.kotlin.KotlinActivityGenerator;
+import mod.hey.studios.compiler.kotlin.KotlinHelperGenerator;
 import mod.hey.studios.project.ProjectSettings;
 import mod.hey.studios.util.ProjectFile;
 import mod.hilal.saif.blocks.CommandBlock;
@@ -361,7 +363,8 @@ public class yq {
         String javaDir = FileUtil.getExternalStorageDir() + "/.sketchware/data/" + sc_id + "/files/java/";
 
         File debugActivityFile = new File(javaDir, "DebugActivity.java");
-        if (!debugActivityFile.exists()) {
+        File debugActivityKotlinFile = new File(javaDir, "DebugActivity.kt");
+        if (!debugActivityFile.exists() && !debugActivityKotlinFile.exists()) {
             String debugActivityContent = fileUtil.b(
                     context,
                     "debug" + File.separator + "DebugActivity.java"
@@ -387,8 +390,10 @@ public class yq {
 
         File targetApplicationFile = new File(javaDir + File.separator +
                 customApplicationClassName.substring(1).replace('.', '/') + ".java");
+        File targetApplicationKotlinFile = new File(javaDir + File.separator +
+                customApplicationClassName.substring(1).replace('.', '/') + ".kt");
 
-        if (!targetApplicationFile.exists()) {
+        if (!targetApplicationFile.exists() && !targetApplicationKotlinFile.exists()) {
             boolean applyMultiDex = projectSettings.getMinSdkVersion() < 21;
             String sketchApplicationFileContent = fileUtil.b(
                     context,
@@ -435,7 +440,8 @@ public class yq {
 
         if (logcatEnabled) {
             File sketchLoggerFile = new File(javaDir, "SketchLogger.java");
-            if (!sketchLoggerFile.exists()) {
+            File sketchLoggerKotlinFile = new File(javaDir, "SketchLogger.kt");
+            if (!sketchLoggerFile.exists() && !sketchLoggerKotlinFile.exists()) {
                 String sketchLoggerFileContent = fileUtil.b(
                         context,
                         "debug" + File.separator + "SketchLogger.java"
@@ -460,7 +466,7 @@ public class yq {
      * </pre>, while AndroidManifest.xml gets saved to {@link yq#androidManifestPath}.
      */
     public void a(String fileName, String fileContent) {
-        if (fileName.endsWith("java")) {
+        if (fileName.endsWith(".java") || fileName.endsWith(".kt")) {
             fileUtil.b(javaFilesPath + File.separator + packageNameAsFolders + File.separator + fileName, fileContent);
         } else if (fileName.equals("AndroidManifest.xml")) {
             fileUtil.b(androidManifestPath, fileContent);
@@ -797,9 +803,8 @@ public class yq {
         // at /Internal storage/.sketchware/data/<sc_id>/files/java/
         ArrayList<SrcCodeBean> srcCodeBeans = new ArrayList<>();
         for (ProjectFileBean activity : projectFileManager.b()) {
-            if (!javaFiles.contains(new File(javaDir + activity.getJavaName()))) {
-                srcCodeBeans.add(new SrcCodeBean(activity.getJavaName(),
-                        new Jx(N, activity, projectDataManager).generateCode(isAndroidStudioExport, sc_id)));
+            if (!hasCustomSourceFile(javaFiles, activity.getJavaName())) {
+                srcCodeBeans.add(generateActivitySource(activity, projectDataManager));
             }
         }
 
@@ -857,40 +862,51 @@ public class yq {
 
         Ix ix = new Ix(N, projectFileManager.b(), builtInLibraryManager);
         ix.setYq(this);
+        boolean generateKotlinHelpers = shouldGenerateKotlinHelpers(projectFileManager, projectDataManager, javaFiles);
 
         // Make generated classes viewable
-        if (!javaFiles.contains(new File(javaDir + "SketchwareUtil.java"))) {
-            srcCodeBeans.add(new SrcCodeBean("SketchwareUtil.java",
-                    Lx.i(packageName, material3LibraryManager.isMaterial3Enabled())));
+        if (!hasCustomSourceFile(javaFiles, "SketchwareUtil.java")) {
+            if (generateKotlinHelpers) {
+                srcCodeBeans.add(new SrcCodeBean("SketchwareUtil.kt",
+                        KotlinHelperGenerator.generateSketchwareUtil(packageName, material3LibraryManager.isMaterial3Enabled())));
+            } else {
+                srcCodeBeans.add(new SrcCodeBean("SketchwareUtil.java",
+                        Lx.i(packageName, material3LibraryManager.isMaterial3Enabled())));
+            }
         }
 
-        if (!javaFiles.contains(new File(javaDir + "FileUtil.java"))) {
-            srcCodeBeans.add(new SrcCodeBean("FileUtil.java",
-                    Lx.e(packageName)));
+        if (!hasCustomSourceFile(javaFiles, "FileUtil.java")) {
+            if (generateKotlinHelpers) {
+                srcCodeBeans.add(new SrcCodeBean("FileUtil.kt",
+                        KotlinHelperGenerator.generateFileUtil(packageName)));
+            } else {
+                srcCodeBeans.add(new SrcCodeBean("FileUtil.java",
+                        Lx.e(packageName)));
+            }
         }
 
-        if (!javaFiles.contains(new File(javaDir + "RequestNetwork.java")) && N.isHttp3Used) {
+        if (!hasCustomSourceFile(javaFiles, "RequestNetwork.java") && N.isHttp3Used) {
             srcCodeBeans.add(new SrcCodeBean("RequestNetwork.java",
                     Lx.j(Lx.h(packageName), false)));
         }
 
-        if (!FileUtil.isExistFile(javaDir + "RequestNetworkController.java") && N.isHttp3Used) {
+        if (!hasCustomSourceFile(javaFiles, "RequestNetworkController.java") && N.isHttp3Used) {
             srcCodeBeans.add(new SrcCodeBean("RequestNetworkController.java",
                     Lx.j(Lx.g(packageName), false)));
         }
 
-        if (!javaFiles.contains(new File(javaDir + "BluetoothConnect.java")) && N.hasPermission(jq.PERMISSION_BLUETOOTH)) {
+        if (!hasCustomSourceFile(javaFiles, "BluetoothConnect.java") && N.hasPermission(jq.PERMISSION_BLUETOOTH)) {
             srcCodeBeans.add(new SrcCodeBean("BluetoothConnect.java",
                     Lx.j(Lx.b(packageName), false)));
         }
 
-        if (!javaFiles.contains(new File(javaDir + "BluetoothController.java")) && N.hasPermission(jq.PERMISSION_BLUETOOTH)) {
+        if (!hasCustomSourceFile(javaFiles, "BluetoothController.java") && N.hasPermission(jq.PERMISSION_BLUETOOTH)) {
             srcCodeBeans.add(new SrcCodeBean("BluetoothController.java",
                     Lx.j(Lx.c(packageName), false)));
         }
 
         if (N.isMapUsed) {
-            if (!javaFiles.contains(new File(javaDir + "GoogleMapController.java")) && N.isMapUsed) {
+            if (!hasCustomSourceFile(javaFiles, "GoogleMapController.java") && N.isMapUsed) {
                 srcCodeBeans.add(new SrcCodeBean("GoogleMapController.java",
                         Lx.j(Lx.f(packageName), false)));
             }
@@ -908,6 +924,39 @@ public class yq {
         return generateDataBindingClasses && projectSettings.getValue(ProjectSettings.SETTING_ENABLE_VIEWBINDING, ProjectSettings.SETTING_GENERIC_VALUE_FALSE).equals(ProjectSettings.SETTING_GENERIC_VALUE_TRUE);
     }
 
+    private boolean hasCustomSourceFile(List<File> sourceFiles, String javaFileName) {
+        String kotlinFileName = javaFileName.endsWith(".java")
+                ? javaFileName.substring(0, javaFileName.length() - ".java".length()) + ".kt"
+                : javaFileName + ".kt";
+        for (File sourceFile : sourceFiles) {
+            String sourceFileName = sourceFile.getName();
+            if (sourceFileName.equals(javaFileName) || sourceFileName.equals(kotlinFileName)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean shouldGenerateKotlinHelpers(hC projectFileManager, eC projectDataManager, List<File> sourceFiles) {
+        if (!shouldGenerateKotlinActivities()) {
+            return false;
+        }
+        for (File sourceFile : sourceFiles) {
+            if (sourceFile.getName().endsWith(".java")) {
+                return false;
+            }
+        }
+        for (ProjectFileBean activity : projectFileManager.b()) {
+            if (hasCustomSourceFile(sourceFiles, activity.getJavaName())) {
+                continue;
+            }
+            if (!new Jx(N, activity, projectDataManager).canGenerateBasicKotlinActivity()) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     /**
      * Get generated source code of a file.
      *
@@ -917,6 +966,8 @@ public class yq {
         a(projectLibraryManager, projectFileManager, projectDataManager);
         CommandBlock.x();
         boolean isJavaFile = filename.endsWith(".java");
+        boolean isKotlinFile = filename.endsWith(".kt");
+        boolean isSourceFile = isJavaFile || isKotlinFile;
         boolean isXmlFile = filename.endsWith(".xml");
         boolean isManifestFile = filename.equals("AndroidManifest.xml");
         ArrayList<ProjectFileBean> files = new ArrayList<>(projectFileManager.b());
@@ -957,9 +1008,10 @@ public class yq {
         }
 
         for (ProjectFileBean file : files) {
-            if (filename.equals(isJavaFile ? file.getJavaName() : file.getXmlName())) {
-                if (isJavaFile) {
-                    return new Jx(N, file, projectDataManager).generateCode(isAndroidStudioExport, sc_id);
+            String sourceFileName = getGeneratedActivitySourceName(file, projectDataManager);
+            if (filename.equals(isSourceFile ? sourceFileName : file.getXmlName())) {
+                if (isSourceFile) {
+                    return generateActivitySource(file, projectDataManager).source;
                 } else if (isXmlFile) {
                     Ox xmlGenerator = new Ox(N, file);
                     xmlGenerator.a(eC.a(projectDataManager.d(filename)), projectDataManager.h(filename));
@@ -969,6 +1021,32 @@ public class yq {
         }
 
         return "";
+    }
+
+    private SrcCodeBean generateActivitySource(ProjectFileBean activity, eC projectDataManager) {
+        Jx generator = new Jx(N, activity, projectDataManager);
+        if (shouldGenerateKotlinActivities() && generator.canGenerateBasicKotlinActivity()) {
+            return new SrcCodeBean(
+                    KotlinActivityGenerator.kotlinFileName(activity.getJavaName()),
+                    generator.generateKotlinCode()
+            );
+        }
+        return new SrcCodeBean(activity.getJavaName(), generator.generateCode(isAndroidStudioExport, sc_id));
+    }
+
+    private String getGeneratedActivitySourceName(ProjectFileBean activity, eC projectDataManager) {
+        Jx generator = new Jx(N, activity, projectDataManager);
+        if (shouldGenerateKotlinActivities() && generator.canGenerateBasicKotlinActivity()) {
+            return KotlinActivityGenerator.kotlinFileName(activity.getJavaName());
+        }
+        return activity.getJavaName();
+    }
+
+    private boolean shouldGenerateKotlinActivities() {
+        return ProjectSettings.SETTING_SOURCE_LANGUAGE_KOTLIN.equals(projectSettings.getValue(
+                ProjectSettings.SETTING_SOURCE_LANGUAGE,
+                ProjectSettings.SETTING_SOURCE_LANGUAGE_JAVA
+        ));
     }
 
     public String getXMLString() {

@@ -39,6 +39,18 @@ public class ProjectSettings {
     public static final String SETTING_ENABLE_VIEWBINDING = "enable_viewbinding";
 
     /**
+     * Setting for the generated app source language.
+     */
+    public static final String SETTING_SOURCE_LANGUAGE = "source_language";
+    public static final String SETTING_SOURCE_LANGUAGE_JAVA = "java";
+    public static final String SETTING_SOURCE_LANGUAGE_KOTLIN = "kotlin";
+
+    /**
+     * Setting to add kotlinx.coroutines to generated Kotlin projects.
+     */
+    public static final String SETTING_ENABLE_KOTLIN_COROUTINES = "enable_kotlin_coroutines";
+
+    /**
      * Setting for the final app's {@link Application} class
      *
      * @see Application
@@ -155,6 +167,9 @@ public class ProjectSettings {
             RadioButton rb = (RadioButton) rg.getChildAt(i);
 
             if (rb.isChecked()) {
+                if (rb.getTag() != null) {
+                    return rb.getTag().toString();
+                }
                 return Helper.getText(rb);
             }
         }

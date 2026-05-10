@@ -11,6 +11,11 @@
 
 Welcome to Sketchware Pro! Here you'll find the source code of many classes in Sketchware Pro and, most importantly, the place to contribute to Sketchware Pro.
 
+## Arabic Beginner Documentation
+
+- [دليل إمكانيات التطبيق للمبرمج المبتدئ](docs/BEGINNER_CAPABILITIES_AR.md)
+- [فهرس إمكانيات Sketchware Pro](PROJECT_INDEX.md)
+
 ## Building the App
 To build the app, you must use Gradle. It's highly recommended to use Android Studio for the best experience.
 

@@ -7,6 +7,7 @@ import android.util.Pair;
 
 import com.besome.sketch.beans.BlockBean;
 import com.besome.sketch.beans.ComponentBean;
+import com.besome.sketch.beans.EventBean;
 import com.besome.sketch.beans.ProjectFileBean;
 import com.besome.sketch.beans.ViewBean;
 import com.besome.sketch.editor.manage.library.material3.Material3LibraryManager;
@@ -14,6 +15,8 @@ import com.besome.sketch.editor.manage.library.material3.Material3LibraryManager
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
@@ -22,6 +25,10 @@ import mod.agus.jcoderz.beans.ViewBeans;
 import mod.agus.jcoderz.editor.manage.library.locallibrary.ManageLocalLibrary;
 import mod.agus.jcoderz.handle.component.ConstVarComponent;
 import mod.hey.studios.build.BuildSettings;
+import mod.hey.studios.compiler.kotlin.KotlinActivityGenerator;
+import mod.hey.studios.compiler.kotlin.KotlinBlockGenerationResult;
+import mod.hey.studios.compiler.kotlin.KotlinBlockGenerator;
+import mod.hey.studios.compiler.kotlin.KotlinEventGenerator;
 import mod.hey.studios.project.ProjectSettings;
 import mod.hilal.saif.android_manifest.AndroidManifestInjector;
 import mod.hilal.saif.blocks.CommandBlock;
@@ -1118,6 +1125,569 @@ public class Jx {
         if (hasRewardedVideoAd) {
             fieldsWithStaticInitializers.add(Lx.getComponentFieldCode("RewardedVideoAd"));
         }
+    }
+
+    public boolean canGenerateBasicKotlinActivity() {
+        String javaName = projectFileBean.getJavaName();
+        boolean isDialogFragment = projectFileBean.fileName.contains("_dialog_fragment");
+        boolean isBottomDialogFragment = projectFileBean.fileName.contains("_bottomdialog_fragment");
+        boolean isFragment = projectFileBean.fileName.contains("_fragment");
+        if (isDialogFragment || isBottomDialogFragment || isFragment) {
+            return false;
+        }
+        if (projectFileBean.hasActivityOption(ProjectFileBean.OPTION_ACTIVITY_DRAWER)
+                || projectFileBean.hasActivityOption(ProjectFileBean.OPTION_ACTIVITY_FAB)
+                || projectFileBean.hasActivityOption(ProjectFileBean.OPTION_ACTIVITY_FULLSCREEN)) {
+            return false;
+        }
+        if (permissionManager.hasNewPermission() || buildConfig.a(projectFileBean.getActivityName()).a()) {
+            return false;
+        }
+        if (!canGenerateKotlinComponents()) {
+            return false;
+        }
+        if (!canGenerateKotlinEvents()) {
+            return false;
+        }
+        for (ViewBean viewBean : projectDataManager.d(projectFileBean.getXmlName())) {
+            if (requiresLegacyViewGenerator(viewBean) || !canGenerateKotlinView(viewBean)) {
+                return false;
+            }
+        }
+        if (!canGenerateKotlinFields()) {
+            return false;
+        }
+        if (hasUnsupportedKotlinBlockBuckets(projectDataManager.b(javaName), getKotlinAllowedBlockKeys())) {
+            return false;
+        }
+        if (hasUnsupportedKotlinBlockBuckets(
+                jC.a(projectDataManager.a).b(javaName),
+                Set.of("initializeLogic_initializeLogic")
+        )) {
+            return false;
+        }
+        if (!areKotlinBlocksSupported(projectDataManager.a(javaName, "onCreate_initializeLogic"))) {
+            return false;
+        }
+        if (!areKotlinBlocksSupported(jC.a(projectDataManager.a).a(javaName, "initializeLogic_initializeLogic"))) {
+            return false;
+        }
+        return jC.a(projectDataManager.a).a(javaName, "onActivityResult_onActivityResult").isEmpty();
+    }
+
+    public String generateKotlinCode() {
+        KotlinBlockGenerationResult initializeResult = KotlinBlockGenerator.generate(
+                jC.a(projectDataManager.a).a(projectFileBean.getJavaName(), "initializeLogic_initializeLogic")
+        );
+        KotlinBlockGenerationResult initializeLogicResult = KotlinBlockGenerator.generate(
+                projectDataManager.a(projectFileBean.getJavaName(), "onCreate_initializeLogic")
+        );
+
+        return KotlinActivityGenerator.generateLayoutActivity(
+                packageName,
+                projectFileBean.getActivityName(),
+                projectFileBean.fileName,
+                buildConfig.g,
+                getKotlinImports(),
+                getKotlinFieldDeclarations(),
+                mergeKotlinInitializeCode(initializeResult.getCode()),
+                initializeLogicResult.getCode()
+        );
+    }
+
+    private String mergeKotlinInitializeCode(String initializeCode) {
+        ArrayList<String> lines = getKotlinViewInitializers();
+        lines.addAll(getKotlinComponentInitializers());
+        if (initializeCode != null && !initializeCode.trim().isEmpty()) {
+            lines.add(initializeCode);
+        }
+        String eventCode = generateKotlinViewEventCode();
+        if (!eventCode.isEmpty()) {
+            lines.add(eventCode);
+        }
+        String componentEventCode = generateKotlinComponentEventCode();
+        if (!componentEventCode.isEmpty()) {
+            lines.add(componentEventCode);
+        }
+        return String.join("\n\n", lines);
+    }
+
+    private boolean canGenerateKotlinEvents() {
+        ArrayList<EventBean> events = projectDataManager.g(projectFileBean.getJavaName());
+        if (events == null || events.isEmpty()) {
+            return true;
+        }
+        for (EventBean eventBean : events) {
+            if (findKotlinListenerName(eventBean) == null) {
+                return false;
+            }
+            if (!KotlinBlockGenerator.areAllBlocksSupported(getKotlinEventBlocks(eventBean))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private Set<String> getKotlinAllowedBlockKeys() {
+        HashSet<String> allowedKeys = new HashSet<>();
+        allowedKeys.add("onCreate_initializeLogic");
+        ArrayList<EventBean> events = projectDataManager.g(projectFileBean.getJavaName());
+        if (events != null) {
+            for (EventBean eventBean : events) {
+                if (findKotlinListenerName(eventBean) != null) {
+                    allowedKeys.add(eventBean.getEventKey());
+                }
+            }
+        }
+        return allowedKeys;
+    }
+
+    private String generateKotlinViewEventCode() {
+        ArrayList<EventBean> events = projectDataManager.g(projectFileBean.getJavaName());
+        if (events == null || events.isEmpty()) {
+            return "";
+        }
+
+        LinkedHashMap<String, LinkedHashMap<String, HashMap<String, String>>> eventsByTarget = new LinkedHashMap<>();
+        for (EventBean eventBean : events) {
+            if (eventBean.eventType != EventBean.EVENT_TYPE_VIEW) {
+                continue;
+            }
+            String listenerName = findKotlinListenerName(eventBean);
+            if (listenerName == null) {
+                continue;
+            }
+            KotlinBlockGenerationResult eventResult = KotlinBlockGenerator.generate(getKotlinEventBlocks(eventBean));
+            if (!eventResult.isSupported()) {
+                continue;
+            }
+
+            LinkedHashMap<String, HashMap<String, String>> listenersByTarget = eventsByTarget.get(eventBean.targetId);
+            if (listenersByTarget == null) {
+                listenersByTarget = new LinkedHashMap<>();
+                eventsByTarget.put(eventBean.targetId, listenersByTarget);
+            }
+            HashMap<String, String> eventLogicByName = listenersByTarget.get(listenerName);
+            if (eventLogicByName == null) {
+                eventLogicByName = new HashMap<>();
+                listenersByTarget.put(listenerName, eventLogicByName);
+            }
+            eventLogicByName.put(eventBean.eventName, eventResult.getCode());
+        }
+
+        StringBuilder listenersCode = new StringBuilder(4096);
+        for (Map.Entry<String, LinkedHashMap<String, HashMap<String, String>>> targetEntry : eventsByTarget.entrySet()) {
+            for (Map.Entry<String, HashMap<String, String>> listenerEntry : targetEntry.getValue().entrySet()) {
+                String eventMethodsCode = generateKotlinEventMethods(listenerEntry.getKey(), listenerEntry.getValue());
+                String listenerCode = KotlinEventGenerator.generateListenerCode(
+                        listenerEntry.getKey(),
+                        targetEntry.getKey(),
+                        eventMethodsCode
+                );
+                if (!listenerCode.isEmpty()) {
+                    if (listenersCode.length() > 0) {
+                        listenersCode.append("\n\n");
+                    }
+                    listenersCode.append(listenerCode);
+                }
+            }
+        }
+        return listenersCode.toString();
+    }
+
+    private String generateKotlinComponentEventCode() {
+        ArrayList<EventBean> events = projectDataManager.g(projectFileBean.getJavaName());
+        if (events == null || events.isEmpty()) {
+            return "";
+        }
+
+        LinkedHashMap<String, LinkedHashMap<String, HashMap<String, String>>> eventsByTarget = new LinkedHashMap<>();
+        for (EventBean eventBean : events) {
+            if (eventBean.eventType != EventBean.EVENT_TYPE_COMPONENT) {
+                continue;
+            }
+            String listenerName = findKotlinComponentListenerName(eventBean);
+            if (listenerName == null) {
+                continue;
+            }
+            KotlinBlockGenerationResult eventResult = KotlinBlockGenerator.generate(getKotlinEventBlocks(eventBean));
+            if (!eventResult.isSupported()) {
+                continue;
+            }
+
+            LinkedHashMap<String, HashMap<String, String>> listenersByTarget = eventsByTarget.get(eventBean.targetId);
+            if (listenersByTarget == null) {
+                listenersByTarget = new LinkedHashMap<>();
+                eventsByTarget.put(eventBean.targetId, listenersByTarget);
+            }
+            HashMap<String, String> eventLogicByName = listenersByTarget.get(listenerName);
+            if (eventLogicByName == null) {
+                eventLogicByName = new HashMap<>();
+                listenersByTarget.put(listenerName, eventLogicByName);
+            }
+            eventLogicByName.put(eventBean.eventName, eventResult.getCode());
+        }
+
+        StringBuilder listenersCode = new StringBuilder(4096);
+        for (Map.Entry<String, LinkedHashMap<String, HashMap<String, String>>> targetEntry : eventsByTarget.entrySet()) {
+            for (Map.Entry<String, HashMap<String, String>> listenerEntry : targetEntry.getValue().entrySet()) {
+                String eventMethodsCode = generateKotlinEventMethods(listenerEntry.getKey(), listenerEntry.getValue());
+                String listenerCode = KotlinEventGenerator.generateListenerCode(
+                        listenerEntry.getKey(),
+                        targetEntry.getKey(),
+                        eventMethodsCode
+                );
+                if (!listenerCode.isEmpty()) {
+                    if (listenersCode.length() > 0) {
+                        listenersCode.append("\n\n");
+                    }
+                    listenersCode.append(listenerCode);
+                }
+            }
+        }
+        return listenersCode.toString();
+    }
+
+    private String generateKotlinEventMethods(String listenerName, HashMap<String, String> eventLogicByName) {
+        StringBuilder methods = new StringBuilder(2048);
+        for (String eventName : oq.getEventsForListener(listenerName)) {
+            if (!KotlinEventGenerator.isSupportedEvent(eventName)) {
+                continue;
+            }
+            String methodCode = KotlinEventGenerator.generateEventCode(
+                    "",
+                    eventName,
+                    eventLogicByName.getOrDefault(eventName, "")
+            );
+            if (!methodCode.isEmpty()) {
+                if (methods.length() > 0) {
+                    methods.append("\n\n");
+                }
+                methods.append(methodCode);
+            }
+        }
+        return methods.toString();
+    }
+
+    private ArrayList<BlockBean> getKotlinEventBlocks(EventBean eventBean) {
+        HashMap<String, ArrayList<BlockBean>> blocksByKey = projectDataManager.b(projectFileBean.getJavaName());
+        if (blocksByKey == null) {
+            return new ArrayList<>();
+        }
+        ArrayList<BlockBean> blocks = blocksByKey.get(eventBean.getEventKey());
+        return blocks == null ? new ArrayList<>() : blocks;
+    }
+
+    private String findKotlinListenerName(EventBean eventBean) {
+        if (eventBean.eventType == EventBean.EVENT_TYPE_COMPONENT) {
+            return findKotlinComponentListenerName(eventBean);
+        }
+        if (eventBean.eventType != EventBean.EVENT_TYPE_VIEW) {
+            return null;
+        }
+        ViewBean viewBean = findViewBeanById(eventBean.targetId);
+        if (viewBean == null || !canGenerateKotlinView(viewBean)) {
+            return null;
+        }
+        for (String listenerName : oq.getListenersForClass(viewBean.getClassInfo())) {
+            if (!KotlinEventGenerator.isSupportedListener(listenerName)) {
+                continue;
+            }
+            for (String eventName : oq.getEventsForListener(listenerName)) {
+                if (eventBean.eventName.equals(eventName) && KotlinEventGenerator.isSupportedEvent(eventName)) {
+                    return listenerName;
+                }
+            }
+        }
+        return null;
+    }
+
+    private String findKotlinComponentListenerName(EventBean eventBean) {
+        ComponentBean componentBean = findComponentBeanById(eventBean.targetId);
+        if (componentBean == null || !isSupportedKotlinEventComponent(componentBean)) {
+            return null;
+        }
+        for (String listenerName : oq.getListenersForClass(componentBean.getClassInfo())) {
+            if (!KotlinEventGenerator.isSupportedListener(listenerName)) {
+                continue;
+            }
+            for (String eventName : oq.getEventsForListener(listenerName)) {
+                if (eventBean.eventName.equals(eventName) && KotlinEventGenerator.isSupportedEvent(eventName)) {
+                    return listenerName;
+                }
+            }
+        }
+        return null;
+    }
+
+    private ViewBean findViewBeanById(String viewId) {
+        for (ViewBean viewBean : projectDataManager.d(projectFileBean.getXmlName())) {
+            if (viewId != null && viewId.equals(viewBean.id)) {
+                return viewBean;
+            }
+        }
+        return null;
+    }
+
+    private ComponentBean findComponentBeanById(String componentId) {
+        for (ComponentBean componentBean : projectDataManager.e(projectFileBean.getJavaName())) {
+            if (componentId != null && componentId.equals(componentBean.componentId)) {
+                return componentBean;
+            }
+        }
+        return null;
+    }
+
+    private boolean hasUnsupportedKotlinBlockBuckets(
+            Map<String, ArrayList<BlockBean>> blocksByKey,
+            Set<String> allowedKeys
+    ) {
+        if (blocksByKey == null || blocksByKey.isEmpty()) {
+            return false;
+        }
+        for (Map.Entry<String, ArrayList<BlockBean>> entry : blocksByKey.entrySet()) {
+            ArrayList<BlockBean> blocks = entry.getValue();
+            if (blocks == null || blocks.isEmpty()) {
+                continue;
+            }
+            if (!allowedKeys.contains(entry.getKey())) {
+                return true;
+            }
+            if (!areKotlinBlocksSupported(blocks)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean areKotlinBlocksSupported(ArrayList<BlockBean> blocks) {
+        return KotlinBlockGenerator.areAllBlocksSupported(blocks);
+    }
+
+    private boolean canGenerateKotlinFields() {
+        for (Pair<Integer, String> variable : new ArrayList<>(projectDataManager.k(projectFileBean.getJavaName()))) {
+            int variableId = variable.first;
+            if (variableId < 0 || variableId > 3) {
+                return false;
+            }
+        }
+        for (Pair<Integer, String> list : projectDataManager.j(projectFileBean.getJavaName())) {
+            int listId = list.first;
+            if (listId < 1 || listId > 3) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private ArrayList<String> getKotlinImports() {
+        ArrayList<String> kotlinImports = new ArrayList<>();
+        kotlinImports.add("android.app.Activity");
+        kotlinImports.add("android.content.SharedPreferences");
+        kotlinImports.add("android.content.Intent");
+        kotlinImports.add("android.graphics.PorterDuff");
+        kotlinImports.add("android.net.Uri");
+        kotlinImports.add("android.text.Editable");
+        kotlinImports.add("android.text.TextWatcher");
+        kotlinImports.add("android.view.View");
+        kotlinImports.add("android.widget.*");
+        kotlinImports.add("java.text.DecimalFormat");
+        kotlinImports.add("java.text.SimpleDateFormat");
+        kotlinImports.add("java.util.ArrayList");
+        kotlinImports.add("java.util.Calendar");
+        kotlinImports.add("java.util.HashMap");
+        return kotlinImports;
+    }
+
+    private ArrayList<String> getKotlinFieldDeclarations() {
+        ArrayList<String> declarations = new ArrayList<>();
+        for (Pair<Integer, String> variable : new ArrayList<>(projectDataManager.k(projectFileBean.getJavaName()))) {
+            String variableName = variable.second;
+            switch (variable.first) {
+                case 0 -> declarations.add("private var " + variableName + " = false");
+                case 1 -> declarations.add("private var " + variableName + " = 0.0");
+                case 2 -> declarations.add("private var " + variableName + " = \"\"");
+                case 3 -> declarations.add("private var " + variableName + " = HashMap<String, Any>()");
+                default -> {
+                }
+            }
+        }
+        for (Pair<Integer, String> list : projectDataManager.j(projectFileBean.getJavaName())) {
+            String listName = list.second;
+            switch (list.first) {
+                case 1 -> declarations.add("private val " + listName + " = ArrayList<Double>()");
+                case 2 -> declarations.add("private val " + listName + " = ArrayList<String>()");
+                case 3 -> declarations.add("private val " + listName + " = ArrayList<HashMap<String, Any>>()");
+                default -> {
+                }
+            }
+        }
+        declarations.addAll(getKotlinComponentFieldDeclarations());
+        declarations.addAll(getKotlinViewFieldDeclarations());
+        return declarations;
+    }
+
+    private boolean canGenerateKotlinComponents() {
+        ArrayList<ComponentBean> componentBeans = projectDataManager.e(projectFileBean.getJavaName());
+        if (componentBeans == null || componentBeans.isEmpty()) {
+            return true;
+        }
+        for (ComponentBean componentBean : componentBeans) {
+            if (!isSupportedKotlinComponent(componentBean)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private boolean isSupportedKotlinComponent(ComponentBean componentBean) {
+        return switch (componentBean.type) {
+            case ComponentBean.COMPONENT_TYPE_INTENT,
+                 ComponentBean.COMPONENT_TYPE_SHAREDPREF,
+                 ComponentBean.COMPONENT_TYPE_CALENDAR,
+                 ComponentBean.COMPONENT_TYPE_REQUEST_NETWORK ->
+                    true;
+            default -> false;
+        };
+    }
+
+    private boolean isSupportedKotlinEventComponent(ComponentBean componentBean) {
+        return componentBean.type == ComponentBean.COMPONENT_TYPE_REQUEST_NETWORK;
+    }
+
+    private ArrayList<String> getKotlinComponentFieldDeclarations() {
+        ArrayList<String> declarations = new ArrayList<>();
+        for (ComponentBean componentBean : projectDataManager.e(projectFileBean.getJavaName())) {
+            switch (componentBean.type) {
+                case ComponentBean.COMPONENT_TYPE_INTENT ->
+                        declarations.add("private var " + componentBean.componentId + " = Intent()");
+                case ComponentBean.COMPONENT_TYPE_SHAREDPREF ->
+                        declarations.add("private lateinit var " + componentBean.componentId + ": SharedPreferences");
+                case ComponentBean.COMPONENT_TYPE_CALENDAR ->
+                        declarations.add("private var " + componentBean.componentId + " = Calendar.getInstance()");
+                case ComponentBean.COMPONENT_TYPE_REQUEST_NETWORK -> {
+                    declarations.add("private lateinit var " + componentBean.componentId + ": RequestNetwork");
+                    declarations.add("private lateinit var _" + componentBean.componentId + "_request_listener: RequestNetwork.RequestListener");
+                }
+                default -> {
+                }
+            }
+        }
+        return declarations;
+    }
+
+    private ArrayList<String> getKotlinComponentInitializers() {
+        ArrayList<String> initializers = new ArrayList<>();
+        for (ComponentBean componentBean : projectDataManager.e(projectFileBean.getJavaName())) {
+            if (componentBean.type == ComponentBean.COMPONENT_TYPE_SHAREDPREF) {
+                String preferenceName = componentBean.param1 == null ? "" : componentBean.param1.replace(";", "");
+                initializers.add(componentBean.componentId + " = getSharedPreferences(\"" + escapeKotlinString(preferenceName) + "\", Activity.MODE_PRIVATE)");
+            } else if (componentBean.type == ComponentBean.COMPONENT_TYPE_REQUEST_NETWORK) {
+                initializers.add(componentBean.componentId + " = RequestNetwork(this)");
+            }
+        }
+        return initializers;
+    }
+
+    private String escapeKotlinString(String input) {
+        if (input == null) {
+            return "";
+        }
+        return input
+                .replace("\\", "\\\\")
+                .replace("\"", "\\\"")
+                .replace("\n", "\\n");
+    }
+
+    private ArrayList<String> getKotlinViewFieldDeclarations() {
+        ArrayList<String> declarations = new ArrayList<>();
+        for (ViewBean viewBean : projectDataManager.d(projectFileBean.getXmlName())) {
+            if (hasGeneratedViewId(viewBean)) {
+                declarations.add("private lateinit var " + viewBean.id + ": " + getKotlinViewType(viewBean));
+            }
+        }
+        return declarations;
+    }
+
+    private ArrayList<String> getKotlinViewInitializers() {
+        ArrayList<String> initializers = new ArrayList<>();
+        for (ViewBean viewBean : projectDataManager.d(projectFileBean.getXmlName())) {
+            if (hasGeneratedViewId(viewBean)) {
+                initializers.add(viewBean.id + " = findViewById(R.id." + viewBean.id + ")");
+            }
+        }
+        return initializers;
+    }
+
+    private boolean hasGeneratedViewId(ViewBean viewBean) {
+        if (viewBean == null || TextUtils.isEmpty(viewBean.id) || "include".equals(viewBean.convert)) {
+            return false;
+        }
+        return !ox.readAttributesToReplace(viewBean).contains("android:id");
+    }
+
+    private boolean canGenerateKotlinView(ViewBean viewBean) {
+        if (!hasGeneratedViewId(viewBean)) {
+            return true;
+        }
+        return isSupportedKotlinViewType(getKotlinViewType(viewBean));
+    }
+
+    private String getKotlinViewType(ViewBean viewBean) {
+        String viewType = WIDGET_NAME_PATTERN.matcher(viewBean.convert).replaceAll("");
+        if (viewType.isEmpty()) {
+            viewType = viewBean.getClassInfo().getClassName();
+        }
+        return viewType;
+    }
+
+    private boolean isSupportedKotlinViewType(String viewType) {
+        return switch (viewType) {
+            case "LinearLayout",
+                 "RelativeLayout",
+                 "ScrollView",
+                 "HorizontalScrollView",
+                 "TextView",
+                 "Button",
+                 "EditText",
+                 "ImageView",
+                 "ProgressBar",
+                 "SeekBar",
+                 "Switch",
+                 "CheckBox",
+                 "RadioButton",
+                 "RadioGroup",
+                 "RatingBar",
+                 "VideoView",
+                 "CalendarView",
+                 "DatePicker",
+                 "TimePicker",
+                 "AutoCompleteTextView",
+                 "MultiAutoCompleteTextView" ->
+                    true;
+            default -> false;
+        };
+    }
+
+    private boolean requiresLegacyViewGenerator(ViewBean viewBean) {
+        return switch (viewBean.type) {
+            case ViewBean.VIEW_TYPE_WIDGET_LISTVIEW,
+                 ViewBeans.VIEW_TYPE_WIDGET_RECYCLERVIEW,
+                 ViewBeans.VIEW_TYPE_LAYOUT_BOTTOMNAVIGATIONVIEW,
+                 ViewBean.VIEW_TYPE_WIDGET_SPINNER,
+                 ViewBean.VIEW_TYPE_WIDGET_WEBVIEW,
+                 ViewBean.VIEW_TYPE_WIDGET_ADVIEW,
+                 ViewBean.VIEW_TYPE_WIDGET_MAPVIEW,
+                 ViewBeans.VIEW_TYPE_LAYOUT_SWIPEREFRESHLAYOUT,
+                 ViewBeans.VIEW_TYPE_WIDGET_PATTERNLOCKVIEW,
+                 ViewBeans.VIEW_TYPE_WIDGET_CODEVIEW,
+                 ViewBeans.VIEW_TYPE_WIDGET_LOTTIEANIMATIONVIEW,
+                 ViewBeans.VIEW_TYPE_WIDGET_YOUTUBEPLAYERVIEW,
+                 ViewBeans.VIEW_TYPE_LAYOUT_TABLAYOUT,
+                 ViewBeans.VIEW_TYPE_LAYOUT_VIEWPAGER ->
+                    true;
+            default -> false;
+        };
     }
 
     private boolean requireImports(ViewBean viewBean) {

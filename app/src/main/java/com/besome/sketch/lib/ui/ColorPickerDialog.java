@@ -25,6 +25,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.Locale;
 
 import a.a.a.DB;
 import a.a.a.GB;
@@ -271,7 +272,7 @@ public class ColorPickerDialog extends PopupWindow {
                             customColor = customColor.substring(1);
                         }
                         String formattedColor = String.format("#%8s", customColor).replaceAll(" ", "F");
-                        savePickedColor(formattedColor.toUpperCase());
+                        savePickedColor(formattedColor.toUpperCase(Locale.ROOT));
                         notifyChanges();
                     }
                 })

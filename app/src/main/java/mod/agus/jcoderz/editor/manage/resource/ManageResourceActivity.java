@@ -81,7 +81,6 @@ public class ManageResourceActivity extends BaseAppCompatActivity {
         if (getIntent().hasExtra("sc_id")) {
             numProj = getIntent().getStringExtra("sc_id");
         }
-        Helper.fixFileprovider();
         frc = new FileResConfig(numProj);
         fpu = new FilePathUtil();
         setupDialog();
@@ -132,7 +131,7 @@ public class ManageResourceActivity extends BaseAppCompatActivity {
 
     private void initToolbar() {
         binding.topAppBar.setTitle("Resource Manager");
-        binding.topAppBar.setNavigationOnClickListener(v -> onBackPressed());
+        binding.topAppBar.setNavigationOnClickListener(v -> getOnBackPressedDispatcher().onBackPressed());
         binding.showOptionsButton.setOnClickListener(view -> {
             if (isInMainDirectory()) {
                 createNewDialog(true);
@@ -171,7 +170,7 @@ public class ManageResourceActivity extends BaseAppCompatActivity {
     }
 
     @Override
-    public void onBackPressed() {
+    protected void handleBackPressed() {
         try {
             temp = temp.substring(0, temp.lastIndexOf("/"));
             if (temp.contains("resource")) {
@@ -183,7 +182,7 @@ public class ManageResourceActivity extends BaseAppCompatActivity {
         }
         setResult(RESULT_OK);
         finish();
-        super.onBackPressed();
+        super.handleBackPressed();
     }
 
     private void createNewDialog(boolean isFolder) {
@@ -403,8 +402,11 @@ public class ManageResourceActivity extends BaseAppCompatActivity {
                     switch (item.getTitle().toString()) {
                         case "Edit with..." -> {
                             if (frc.listFileResource.get(position).endsWith("xml")) {
-                                Intent intent = new Intent(Intent.ACTION_VIEW);
-                                intent.setDataAndType(Uri.fromFile(new File(frc.listFileResource.get(position))), "text/plain");
+                                Intent intent = Helper.createViewFileIntent(
+                                        ManageResourceActivity.this,
+                                        new File(frc.listFileResource.get(position)),
+                                        "text/plain"
+                                );
                                 startActivity(intent);
                             } else {
                                 SketchwareUtil.toast("Only XML files can be edited");

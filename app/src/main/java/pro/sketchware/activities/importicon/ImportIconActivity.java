@@ -40,6 +40,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.stream.Stream;
+import java.util.Locale;
 
 import a.a.a.KB;
 import a.a.a.MA;
@@ -265,7 +266,7 @@ public class ImportIconActivity extends BaseAppCompatActivity implements IconAda
 
         var filteredIcons = new ArrayList<Pair<String, String>>(allIconPaths.size());
         for (Pair<String, String> icon : allIconPaths) {
-            if (icon.first.toLowerCase().contains(query.toLowerCase())) {
+            if (icon.first.toLowerCase(Locale.ROOT).contains(query.toLowerCase(Locale.ROOT))) {
                 filteredIcons.add(icon);
             }
         }

@@ -35,17 +35,25 @@
             android:layout_height="wrap_content"
             android:layout_alignParentStart="true"
             android:layout_centerVertical="true"
+            android:layout_toStartOf="@id/tv_toptitle"
+            android:ellipsize="end"
             android:focusable="true"
             android:clickable="true"
             android:background="?attr/selectableItemBackgroundBorderless"
+            android:singleLine="true"
             android:textSize="16sp"
             tools:text="@string/common_word_prev" />
 
         <TextView
             android:id="@+id/tv_toptitle"
-            android:layout_width="wrap_content"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_centerInParent="true"
+            android:layout_toEndOf="@id/tv_prevbtn"
+            android:layout_toStartOf="@id/tv_nextbtn"
+            android:ellipsize="end"
+            android:gravity="center"
+            android:singleLine="true"
             android:textSize="16sp" />
 
         <TextView
@@ -54,9 +62,12 @@
             android:layout_height="wrap_content"
             android:layout_alignParentEnd="true"
             android:layout_centerVertical="true"
+            android:layout_toEndOf="@id/tv_toptitle"
+            android:ellipsize="end"
             android:focusable="true"
             android:clickable="true"
             android:background="?attr/selectableItemBackgroundBorderless"
+            android:singleLine="true"
             android:textSize="16sp"
             tools:text="@string/common_word_next" />
     </RelativeLayout>
@@ -134,13 +145,13 @@
 
         <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="match_parent"
+            android:layout_height="wrap_content"
             android:orientation="vertical">
 
             <LinearLayout
                 android:id="@+id/layout_container"
                 android:layout_width="match_parent"
-                android:layout_height="match_parent"
+                android:layout_height="wrap_content"
                 android:orientation="vertical" />
         </LinearLayout>
     </ScrollView>

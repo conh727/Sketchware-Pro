@@ -468,7 +468,38 @@ public class EventsHandler {
                             param + "\r\n" +
                             "});";
             case "AsyncTaskClass" ->
-                    "private class " + var + " extends AsyncTask<String, Integer, String> {\r\n" +
+                    "private abstract class " + var + "SketchwareAsyncTaskBase {\r\n" +
+                            "private final java.util.concurrent.ExecutorService _executor = java.util.concurrent.Executors.newSingleThreadExecutor();\r\n" +
+                            "private final android.os.Handler _handler = new android.os.Handler(android.os.Looper.getMainLooper());\r\n" +
+                            "private volatile boolean _cancelled;\r\n" +
+                            "public void execute(String... params) {\r\n" +
+                            "onPreExecute();\r\n" +
+                            "_executor.execute(() -> {\r\n" +
+                            "String _result = doInBackground(params);\r\n" +
+                            "_handler.post(() -> {\r\n" +
+                            "if (!_cancelled) {\r\n" +
+                            "onPostExecute(_result);\r\n" +
+                            "}\r\n" +
+                            "_executor.shutdown();\r\n" +
+                            "});\r\n" +
+                            "});\r\n" +
+                            "}\r\n" +
+                            "public void cancel() {\r\n" +
+                            "_cancelled = true;\r\n" +
+                            "_executor.shutdownNow();\r\n" +
+                            "}\r\n" +
+                            "protected void publishProgress(Integer... values) {\r\n" +
+                            "_handler.post(() -> onProgressUpdate(values));\r\n" +
+                            "}\r\n" +
+                            "protected void onPreExecute() {\r\n" +
+                            "}\r\n" +
+                            "protected abstract String doInBackground(String... params);\r\n" +
+                            "protected void onProgressUpdate(Integer... values) {\r\n" +
+                            "}\r\n" +
+                            "protected void onPostExecute(String _result) {\r\n" +
+                            "}\r\n" +
+                            "}\r\n" +
+                            "private class " + var + " extends " + var + "SketchwareAsyncTaskBase {\r\n" +
                             param + "\r\n" +
                             "}";
             default -> {

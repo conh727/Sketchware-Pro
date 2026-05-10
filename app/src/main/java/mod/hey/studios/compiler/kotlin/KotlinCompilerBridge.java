@@ -4,6 +4,7 @@ import java.io.File;
 
 import a.a.a.ProjectBuilder;
 import a.a.a.yq;
+import mod.hey.studios.project.ProjectSettings;
 import mod.jbk.build.BuildProgressReceiver;
 import mod.jbk.build.BuiltInLibraries;
 import pro.sketchware.util.library.BuiltInLibraryManager;
@@ -20,6 +21,12 @@ public class KotlinCompilerBridge {
     public static void maybeAddKotlinBuiltInLibraryDependenciesIfPossible(ProjectBuilder builder, BuiltInLibraryManager builtInLibraryManager) {
         if (KotlinCompilerUtil.areAnyKtFilesPresent(builder)) {
             builtInLibraryManager.addLibrary(BuiltInLibraries.JETBRAINS_KOTLIN_STDLIB);
+            if (ProjectSettings.SETTING_GENERIC_VALUE_TRUE.equals(builder.settings.getValue(
+                    ProjectSettings.SETTING_ENABLE_KOTLIN_COROUTINES,
+                    ProjectSettings.SETTING_GENERIC_VALUE_FALSE))) {
+                builtInLibraryManager.addLibrary(BuiltInLibraries.JETBRAINS_KOTLINX_COROUTINES_CORE_JVM);
+                builtInLibraryManager.addLibrary(BuiltInLibraries.JETBRAINS_KOTLINX_COROUTINES_ANDROID);
+            }
         }
     }
 

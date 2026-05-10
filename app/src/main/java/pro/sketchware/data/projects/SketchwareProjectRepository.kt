@@ -4,38 +4,41 @@ import android.content.Context
 import a.a.a.DB
 import a.a.a.lC
 import a.a.a.wq
+import dagger.hilt.android.qualifiers.ApplicationContext
 import com.besome.sketch.editor.manage.library.ProjectComparator
-import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import pro.sketchware.core.coroutines.DispatcherProvider
 import pro.sketchware.domain.projects.ProjectSummary
 import java.io.File
 import java.util.HashMap
+import javax.inject.Inject
+import javax.inject.Singleton
 
-class SketchwareProjectRepository(
-    context: Context,
-    private val dispatcher: CoroutineDispatcher = Dispatchers.IO
+@Singleton
+class SketchwareProjectRepository @Inject constructor(
+    @ApplicationContext context: Context,
+    private val dispatchers: DispatcherProvider
 ) {
     private val appContext = context.applicationContext
     private val projectIndexStore = ProjectIndexStore(appContext)
     private val preferences = DB(appContext, "project")
 
-    suspend fun loadCachedProjects(): List<ProjectSummary> = withContext(dispatcher) {
+    suspend fun loadCachedProjects(): List<ProjectSummary> = withContext(dispatchers.io) {
         projectIndexStore.loadCachedProjects().toProjectSummaries()
     }
 
-    suspend fun refreshProjects(): List<ProjectSummary> = withContext(dispatcher) {
+    suspend fun refreshProjects(): List<ProjectSummary> = withContext(dispatchers.io) {
         projectIndexStore.rebuildProjectIndex().toProjectSummaries()
     }
 
     suspend fun refreshAfterProjectChanged(): List<ProjectSummary> = refreshProjects()
 
-    suspend fun deleteProject(scId: String): List<ProjectSummary> = withContext(dispatcher) {
+    suspend fun deleteProject(scId: String): List<ProjectSummary> = withContext(dispatchers.io) {
         lC.a(appContext, scId)
         projectIndexStore.rebuildProjectIndex().toProjectSummaries()
     }
 
-    suspend fun togglePin(scId: String): List<ProjectSummary> = withContext(dispatcher) {
+    suspend fun togglePin(scId: String): List<ProjectSummary> = withContext(dispatchers.io) {
         if (getPinnedProjectId() == scId) {
             preferences.a("pinnedProject", "-1", true)
         } else {
@@ -44,7 +47,7 @@ class SketchwareProjectRepository(
         projectIndexStore.loadCachedProjects().toProjectSummaries()
     }
 
-    suspend fun updateSort(sortValue: Int): List<ProjectSummary> = withContext(dispatcher) {
+    suspend fun updateSort(sortValue: Int): List<ProjectSummary> = withContext(dispatchers.io) {
         preferences.a("sortBy", sortValue, true)
         projectIndexStore.loadCachedProjects().toProjectSummaries()
     }

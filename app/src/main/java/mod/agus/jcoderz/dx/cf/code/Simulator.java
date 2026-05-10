@@ -33,6 +33,7 @@ import mod.agus.jcoderz.dx.rop.type.Type;
 import mod.agus.jcoderz.dx.util.Hex;
 
 import java.util.ArrayList;
+import java.util.Locale;
 
 /**
  * Class which knows how to simulate the effects of executing bytecode.
@@ -837,7 +838,7 @@ public class Simulator {
 
     private void checkConstMethodHandleSupported(Constant cst) throws SimException {
         if (!dexOptions.apiIsSupported(DexFormat.API_CONST_METHOD_HANDLE)) {
-            fail(String.format("invalid constant type %s requires --min-sdk-version >= %d " +
+            fail(String.format(Locale.ROOT, "invalid constant type %s requires --min-sdk-version >= %d " +
                                "(currently %d)",
                                cst.typeName(), DexFormat.API_CONST_METHOD_HANDLE,
                                dexOptions.minSdkVersion));
@@ -846,7 +847,7 @@ public class Simulator {
 
     private void checkInvokeDynamicSupported(int opcode) throws SimException {
         if (!dexOptions.apiIsSupported(DexFormat.API_METHOD_HANDLES)) {
-            fail(String.format("invalid opcode %02x - invokedynamic requires " +
+            fail(String.format(Locale.ROOT, "invalid opcode %02x - invokedynamic requires " +
                                "--min-sdk-version >= %d (currently %d)",
                                opcode, DexFormat.API_METHOD_HANDLES, dexOptions.minSdkVersion));
         }
@@ -902,7 +903,7 @@ public class Simulator {
             // The code we are warning about here should have an API check
             // that protects it being used on API version < API_INVOKE_INTERFACE_METHODS.
             String reason =
-                    String.format(
+                    String.format(Locale.ROOT,
                         "invoking a %s interface method %s.%s strictly requires " +
                         "--min-sdk-version >= %d (experimental at current API level %d)",
                         invokeKind, callee.getDefiningClass().toHuman(), callee.getNat().toHuman(),
@@ -910,7 +911,7 @@ public class Simulator {
             warn(reason);
         } else {
             String reason =
-                    String.format(
+                    String.format(Locale.ROOT,
                         "invoking a %s interface method %s.%s strictly requires " +
                         "--min-sdk-version >= %d (blocked at current API level %d)",
                     invokeKind, callee.getDefiningClass().toHuman(), callee.getNat().toHuman(),
@@ -922,7 +923,7 @@ public class Simulator {
     private void checkInterfaceMethodDeclaration(ConcreteMethod declaredMethod) {
         if (!dexOptions.apiIsSupported(DexFormat.API_DEFINE_INTERFACE_METHODS)) {
             String reason
-                = String.format(
+                = String.format(Locale.ROOT,
                     "defining a %s interface method requires --min-sdk-version >= %d (currently %d)"
                     + " for interface methods: %s.%s",
                     declaredMethod.isStaticMethod() ? "static" : "default",
@@ -934,7 +935,7 @@ public class Simulator {
 
     private void checkInvokeSignaturePolymorphic(final int opcode) {
         if (!dexOptions.apiIsSupported(DexFormat.API_METHOD_HANDLES)) {
-            fail(String.format(
+            fail(String.format(Locale.ROOT,
                 "invoking a signature-polymorphic requires --min-sdk-version >= %d (currently %d)",
                 DexFormat.API_METHOD_HANDLES, dexOptions.minSdkVersion));
         } else if (opcode != ByteOps.INVOKEVIRTUAL) {

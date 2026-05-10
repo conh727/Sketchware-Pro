@@ -685,7 +685,7 @@ public class Ix {
         if (FileUtil.isExistFile(fpu.getManifestJava(c.sc_id))) {
             ArrayList<HashMap<String, Object>> activityAttrs = getActivityAttrs();
             for (String activityName : frc.getJavaManifestList()) {
-                writeJava(applicationTag, activityName, activityAttrs);
+                writeSourceActivity(applicationTag, activityName, activityAttrs);
             }
         }
         if (buildSettings.getValue(BuildSettings.SETTING_NO_HTTP_LEGACY, BuildSettings.SETTING_GENERIC_VALUE_FALSE)
@@ -708,7 +708,12 @@ public class Ix {
         return AndroidManifestInjector.mHolder(a.toCode(), c.sc_id).replaceAll("\\$\\{applicationId\\}", packageName);
     }
 
-    private void writeJava(XmlBuilder applicationTag, String activityName, ArrayList<HashMap<String, Object>> activityAttrs) {
+    private void writeSourceActivity(XmlBuilder applicationTag, String activityName, ArrayList<HashMap<String, Object>> activityAttrs) {
+        activityName = normalizeSourceClassName(activityName);
+        if (activityName.isEmpty()) {
+            return;
+        }
+
         XmlBuilder activityTag = new XmlBuilder("activity");
         boolean specifiedActivityName = false;
         boolean specifiedConfigChanges = false;
@@ -719,7 +724,7 @@ public class Ix {
                 if (nameObject instanceof String && valueObject instanceof String) {
                     String name = nameObject.toString();
                     String value = valueObject.toString();
-                    if (name.equals(activityName)) {
+                    if (normalizeSourceClassName(name).equals(activityName)) {
                         activityTag.addAttributeValue(value);
                         if (value.contains("android:name=")) {
                             specifiedActivityName = true;
@@ -737,6 +742,20 @@ public class Ix {
             activityTag.addAttribute("android", "configChanges", "orientation|screenSize");
         }
         applicationTag.addChildNode(activityTag);
+    }
+
+    private String normalizeSourceClassName(String className) {
+        if (className == null) {
+            return "";
+        }
+
+        String normalized = className.trim().replace('/', '.');
+        if (normalized.endsWith(".java")) {
+            normalized = normalized.substring(0, normalized.length() - ".java".length());
+        } else if (normalized.endsWith(".kt")) {
+            normalized = normalized.substring(0, normalized.length() - ".kt".length());
+        }
+        return normalized;
     }
 
     private ArrayList<HashMap<String, Object>> getActivityAttrs() {

@@ -34,7 +34,7 @@ public class ManageFontActivity extends BaseAppCompatActivity {
     @SuppressLint("MissingSuperCall")
 
     @Override
-    public void onBackPressed() {
+    protected void handleBackPressed() {
         if (projectFontsFragment.isSelecting) {
             projectFontsFragment.setSelectingMode(false);
         } else if (collectionFontsFragment.isSelecting()) {
@@ -63,7 +63,7 @@ public class ManageFontActivity extends BaseAppCompatActivity {
 
         binding.toolbar.setNavigationOnClickListener(v -> {
             if (!mB.a()) {
-                onBackPressed();
+                getOnBackPressedDispatcher().onBackPressed();
             }
         });
 

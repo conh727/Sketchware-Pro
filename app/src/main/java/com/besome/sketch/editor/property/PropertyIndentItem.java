@@ -19,6 +19,7 @@ import mod.hey.studios.util.Helper;
 import pro.sketchware.R;
 import pro.sketchware.databinding.PropertyPopupInputIndentBinding;
 import pro.sketchware.lib.validator.MinMaxInputValidator;
+import java.util.Locale;
 
 @SuppressLint("ViewConstructor")
 public class PropertyIndentItem extends RelativeLayout implements View.OnClickListener {
@@ -147,7 +148,7 @@ public class PropertyIndentItem extends RelativeLayout implements View.OnClickLi
         PropertyPopupInputIndentBinding binding = PropertyPopupInputIndentBinding.inflate(LayoutInflater.from(getContext()));
         View view = binding.getRoot();
 
-        binding.tiAll.setHint(String.format(Helper.getResString(R.string.property_enter_value), propertyType.toLowerCase()));
+        binding.tiAll.setHint(String.format(Locale.ROOT, Helper.getResString(R.string.property_enter_value), propertyType.toLowerCase(Locale.ROOT)));
         binding.chkPtyAll.setText(String.format("%s on all sides", propertyType));
 
         MinMaxInputValidator ti_all = new MinMaxInputValidator(context, binding.tiAll, 0, 999);

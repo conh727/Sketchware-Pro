@@ -83,7 +83,7 @@ public class BlocksManagerDetailsActivity extends BaseAppCompatActivity {
         setSupportActionBar(toolbar);
         getSupportActionBar().setDisplayShowTitleEnabled(true);
         getSupportActionBar().setDisplayHomeAsUpEnabled(true);
-        toolbar.setNavigationOnClickListener(view -> onBackPressed());
+        toolbar.setNavigationOnClickListener(view -> getOnBackPressedDispatcher().onBackPressed());
         background.addView(toolbar, 0);
 
         fab_button.setOnClickListener(v -> {
@@ -147,7 +147,7 @@ public class BlocksManagerDetailsActivity extends BaseAppCompatActivity {
     @SuppressLint("MissingSuperCall")
 
     @Override
-    public void onBackPressed() {
+    protected void handleBackPressed() {
         if (mode.equals("editor")) {
             mode = "normal";
             Parcelable savedState = block_list.onSaveInstanceState();

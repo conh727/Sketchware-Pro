@@ -5,16 +5,16 @@ import static pro.sketchware.SketchApplication.getContext;
 import android.app.Dialog;
 import android.content.Context;
 import android.content.DialogInterface;
+import android.content.Intent;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
-import android.os.StrictMode;
+import android.net.Uri;
 import android.text.Editable;
 import android.text.TextUtils;
 import android.text.TextWatcher;
-import android.util.Log;
 import android.util.TypedValue;
 import android.view.View;
 import android.widget.TextView;
@@ -22,6 +22,7 @@ import android.widget.TextView;
 import androidx.activity.ComponentActivity;
 import androidx.annotation.NonNull;
 import androidx.annotation.StringRes;
+import androidx.core.content.FileProvider;
 
 import com.google.android.material.textfield.TextInputEditText;
 import com.google.android.material.textfield.TextInputLayout;
@@ -29,6 +30,7 @@ import com.google.gson.reflect.TypeToken;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.io.File;
 import java.util.HashMap;
 
 import pro.sketchware.lib.base.BaseTextWatcher;
@@ -47,18 +49,21 @@ public class Helper {
     private Helper() {
     }
 
-    public static void fixFileprovider() {
-        try {
-            StrictMode.class.getMethod("disableDeathOnFileUriExposure").invoke(null);
-        } catch (Exception e) {
-            Log.e("Helper", "An error occurred while trying to fix death on file URI exposure: " + e.getMessage(), e);
-        }
-    }
-
     public static ArrayList<String> createStringList(String... strings) {
         ArrayList<String> result = new ArrayList<>();
         Collections.addAll(result, strings);
         return result;
+    }
+
+    public static Uri getUriForFile(Context context, File file) {
+        return FileProvider.getUriForFile(context, context.getPackageName() + ".provider", file);
+    }
+
+    public static Intent createViewFileIntent(Context context, File file, String mimeType) {
+        Intent intent = new Intent(Intent.ACTION_VIEW);
+        intent.setDataAndType(getUriForFile(context, file), mimeType);
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        return intent;
     }
 
     public static void setViewsVisibility(boolean hide, View... views) {

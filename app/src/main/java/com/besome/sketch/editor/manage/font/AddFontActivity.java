@@ -13,6 +13,8 @@ import android.widget.Toast;
 import com.besome.sketch.beans.ProjectResourceBean;
 import com.besome.sketch.lib.base.BaseDialogActivity;
 
+import java.util.Locale;
+
 import a.a.a.Np;
 import a.a.a.bB;
 import a.a.a.mB;
@@ -138,7 +140,7 @@ public class AddFontActivity extends BaseDialogActivity implements View.OnClickL
                         return;
                     }
                     validFontPicked = true;
-                    String extractedFontName = SketchwareUtil.getSafDocumentDisplayName(intentData).orElse("invalid.tff").toLowerCase();
+                    String extractedFontName = SketchwareUtil.getSafDocumentDisplayName(intentData).orElse("invalid.tff").toLowerCase(Locale.ROOT);
                     extractedFontName = extractedFontName.replaceAll("^[a-z0-9]", "").replace("ttf", "");
 
                     binding.edInput.requestFocus();

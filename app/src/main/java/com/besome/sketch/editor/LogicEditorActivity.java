@@ -1846,7 +1846,7 @@ public class LogicEditorActivity extends BaseAppCompatActivity implements View.O
     }
 
     @Override
-    public void onBackPressed() {
+    protected void handleBackPressed() {
         if (ia) {
             g(false);
             return;
@@ -1933,7 +1933,7 @@ public class LogicEditorActivity extends BaseAppCompatActivity implements View.O
         setSupportActionBar(toolbar);
         toolbar.setNavigationOnClickListener(v -> {
             if (!mB.a()) {
-                onBackPressed();
+                getOnBackPressedDispatcher().onBackPressed();
             }
         });
         G = new DB(getContext(), "P12").a("P12I0", true);

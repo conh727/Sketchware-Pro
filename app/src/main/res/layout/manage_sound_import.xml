@@ -26,9 +26,12 @@
             android:src="@drawable/arrow_back_white_48dp" />
 
         <LinearLayout
+            android:id="@+id/layout_counter"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_centerInParent="true"
+            android:layout_toEndOf="@id/img_backbtn"
+            android:layout_toStartOf="@id/tv_sendbtn"
             android:orientation="horizontal">
 
             <TextView
@@ -61,6 +64,9 @@
             android:layout_height="wrap_content"
             android:layout_alignParentEnd="true"
             android:layout_centerVertical="true"
+            android:layout_toEndOf="@id/img_backbtn"
+            android:ellipsize="end"
+            android:singleLine="true"
             android:textColor="#ffffffff"
             android:textSize="16sp"
             android:textStyle="bold"

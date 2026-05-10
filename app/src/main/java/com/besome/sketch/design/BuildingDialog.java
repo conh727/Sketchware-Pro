@@ -2,6 +2,7 @@ package com.besome.sketch.design;
 
 import android.app.Dialog;
 import android.content.Context;
+import android.view.KeyEvent;
 import android.view.Window;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -34,6 +35,18 @@ public class BuildingDialog extends Dialog {
         tvProgress = findViewById(R.id.tv_progress);
         tvProgress.setText(Helper.getResString(R.string.common_message_loading));
 
+        setOnKeyListener((dialog, keyCode, event) -> {
+            if (keyCode == KeyEvent.KEYCODE_BACK
+                    && event.getAction() == KeyEvent.ACTION_UP
+                    && !event.isCanceled()) {
+                if (!cancelOnBackPressed) {
+                    cancel();
+                }
+                return true;
+            }
+            return false;
+        });
+
         getWindow().getAttributes().windowAnimations = R.style.Animation_Design_BottomSheetDialog;
     }
 
@@ -55,10 +68,4 @@ public class BuildingDialog extends Dialog {
         super.dismiss();
     }
 
-    @Override
-    public void onBackPressed() {
-        if (!cancelOnBackPressed) {
-            super.onBackPressed();
-        }
-    }
 }

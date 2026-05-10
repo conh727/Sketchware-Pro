@@ -27,6 +27,7 @@ import com.bumptech.glide.Glide;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Locale;
 
 import a.a.a.QB;
 import a.a.a.bB;
@@ -94,9 +95,9 @@ public class ManageSoundImportActivity extends BaseAppCompatActivity implements 
     }
 
     @Override
-    public void onBackPressed() {
+    protected void handleBackPressed() {
         setResult(RESULT_OK);
-        super.onBackPressed();
+        super.handleBackPressed();
     }
 
     @Override
@@ -124,7 +125,7 @@ public class ManageSoundImportActivity extends BaseAppCompatActivity implements 
                     ed_input_edittext.setText(selectedCollections.get(selectedItem).resName);
                 }
             } else if (id == R.id.img_backbtn) {
-                onBackPressed();
+                getOnBackPressedDispatcher().onBackPressed();
             } else if (id == R.id.img_play) {
                 if (mediaPlayerIsPrepared) {
                     if (mediaPlayer.isPlaying()) {
@@ -161,7 +162,7 @@ public class ManageSoundImportActivity extends BaseAppCompatActivity implements 
         tv_currentnum = findViewById(R.id.tv_currentnum);
         TextView tv_totalnum = findViewById(R.id.tv_totalnum);
         TextView tv_sendbtn = findViewById(R.id.tv_sendbtn);
-        tv_sendbtn.setText(getString(R.string.common_word_import).toUpperCase());
+        tv_sendbtn.setText(getString(R.string.common_word_import).toUpperCase(Locale.ROOT));
         tv_sendbtn.setOnClickListener(this);
         TextView tv_samename = findViewById(R.id.tv_samename);
         tv_samename.setText(R.string.design_manager_sound_title_apply_same_naming);

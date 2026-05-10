@@ -53,6 +53,8 @@ import java.util.Locale;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
+import pro.sketchware.storage.StoragePaths;
+
 @SuppressWarnings("unused")
 public class FileUtil {
     private static final String TAG = "FileUtil";
@@ -105,9 +107,9 @@ public class FileUtil {
         }
 
         if (removeZero && (value - (int) value) * 10 == 0) {
-            return String.format("%d %s", (int) value, units[unitIndex]);
+            return String.format(Locale.ROOT, "%d %s", (int) value, units[unitIndex]);
         } else {
-            return String.format("%.1f %s", value, units[unitIndex]);
+            return String.format(Locale.ROOT, "%.1f %s", value, units[unitIndex]);
         }
     }
 
@@ -519,7 +521,7 @@ public class FileUtil {
     }
 
     public static String getExternalStorageDir() {
-        return Environment.getExternalStorageDirectory().getAbsolutePath();
+        return StoragePaths.getStorageBaseDir().getAbsolutePath();
     }
 
     public static String getPackageDataDir(Context context) {

@@ -122,8 +122,8 @@ public class AdmobActivity extends BaseAppCompatActivity implements View.OnClick
     }
 
     @Override
-    public void onBackPressed() {
-        super.onBackPressed();
+    protected void handleBackPressed() {
+        super.handleBackPressed();
         if (stepPosition > 0) {
             showStep(--stepPosition);
         } else {
@@ -143,7 +143,7 @@ public class AdmobActivity extends BaseAppCompatActivity implements View.OnClick
         } else if (id == binding.tvNextbtn.getId()) {
             nextStep();
         } else if (id == binding.tvPrevbtn.getId()) {
-            onBackPressed();
+            getOnBackPressedDispatcher().onBackPressed();
         } else if (id == binding.btnImport.getId()) {
             LibrarySettingsImporter importer = new LibrarySettingsImporter(sc_id, iC::b);
             importer.addOnProjectSelectedListener(settings -> {

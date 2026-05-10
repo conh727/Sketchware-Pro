@@ -26,6 +26,7 @@ import com.google.android.material.card.MaterialCardView;
 
 import java.io.File;
 import java.util.ArrayList;
+import java.util.Locale;
 
 import pro.sketchware.R;
 import pro.sketchware.databinding.FrManageImageListBinding;
@@ -112,7 +113,7 @@ public class fu extends qA implements View.OnClickListener {
             }
         }
         if (count > 0) {
-            btnImport.setText(getString(R.string.common_word_import_count, count).toUpperCase());
+            btnImport.setText(getString(R.string.common_word_import_count, count).toUpperCase(Locale.ROOT));
             layoutBtnImport.setVisibility(View.VISIBLE);
         } else {
             layoutBtnImport.setVisibility(View.GONE);

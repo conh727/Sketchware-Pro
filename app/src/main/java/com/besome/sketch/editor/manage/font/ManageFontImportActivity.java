@@ -21,6 +21,7 @@ import com.besome.sketch.beans.ProjectResourceBean;
 import com.besome.sketch.lib.base.BaseAppCompatActivity;
 
 import java.util.ArrayList;
+import java.util.Locale;
 
 import a.a.a.QB;
 import a.a.a.bB;
@@ -104,9 +105,9 @@ public class ManageFontImportActivity extends BaseAppCompatActivity implements V
     }
 
     @Override
-    public void onBackPressed() {
+    protected void handleBackPressed() {
         setResult(RESULT_OK);
-        super.onBackPressed();
+        super.handleBackPressed();
     }
 
     @Override
@@ -135,7 +136,7 @@ public class ManageFontImportActivity extends BaseAppCompatActivity implements V
             }
 
         } else if (id == binding.imgBackbtn.getId()) {
-            onBackPressed();
+            getOnBackPressedDispatcher().onBackPressed();
         } else if (id == binding.tvSendbtn.getId() && !n()) {
             Intent intent = new Intent();
             intent.putParcelableArrayListExtra("results", selectedCollection);
@@ -153,7 +154,7 @@ public class ManageFontImportActivity extends BaseAppCompatActivity implements V
         binding = ManageFontImportBinding.inflate(getLayoutInflater());
         setContentView(binding.getRoot());
         binding.imgBackbtn.setOnClickListener(this);
-        binding.tvSendbtn.setText(getString(R.string.common_word_import).toUpperCase());
+        binding.tvSendbtn.setText(getString(R.string.common_word_import).toUpperCase(Locale.ROOT));
         binding.tvSendbtn.setOnClickListener(this);
         binding.tvSamename.setText(getString(R.string.design_manager_font_title_apply_same_naming));
         itemAdapter = new ItemAdapter();

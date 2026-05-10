@@ -26,6 +26,7 @@ import java.util.TreeSet;
 import java.util.jar.Manifest;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.Locale;
 
 import kellinwood.logging.Logger;
 
@@ -144,8 +145,8 @@ public class ZipInput
 
             boolean debug = log.isDebugEnabled();
             if (debug) {
-                log.debug(String.format("EOCD found in %d iterations", scanIterations));
-                log.debug(String.format("Directory entries=%d, size=%d, offset=%d/0x%08x", centralEnd.totalCentralEntries,
+                log.debug(String.format(Locale.ROOT, "EOCD found in %d iterations", scanIterations));
+                log.debug(String.format(Locale.ROOT, "Directory entries=%d, size=%d, offset=%d/0x%08x", centralEnd.totalCentralEntries,
                                                 centralEnd.centralDirectorySize, centralEnd.centralStartOffset, centralEnd.centralStartOffset));
 
                 ZipListingHelper.listHeader( log);

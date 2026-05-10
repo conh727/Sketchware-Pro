@@ -102,11 +102,11 @@ public class LogReaderActivity extends BaseAppCompatActivity {
                     for (HashMap<String, Object> m : mainList) {
                         if (!pkgFilterList.isEmpty()) {
                             if (m.containsKey("pkgName") && pkgFilterList.contains(m.get("pkgName").toString())) {
-                                if (m.get("logRaw").toString().toLowerCase().contains(_charSeq.toLowerCase())) {
+                                if (m.get("logRaw").toString().toLowerCase(Locale.ROOT).contains(_charSeq.toLowerCase(Locale.ROOT))) {
                                     filteredList.add(m);
                                 }
                             }
-                        } else if (m.get("logRaw").toString().toLowerCase().contains(_charSeq.toLowerCase())) {
+                        } else if (m.get("logRaw").toString().toLowerCase(Locale.ROOT).contains(_charSeq.toLowerCase(Locale.ROOT))) {
                             filteredList.add(m);
                         }
                     }
@@ -233,7 +233,7 @@ public class LogReaderActivity extends BaseAppCompatActivity {
                 mainList.add(map);
                 if (pkgFilterList.isEmpty()) {
                     if (!Helper.getText(binding.searchInput).isEmpty()) {
-                        if (map.get("logRaw").toString().toLowerCase().contains(Helper.getText(binding.searchInput).toLowerCase())) {
+                        if (map.get("logRaw").toString().toLowerCase(Locale.ROOT).contains(Helper.getText(binding.searchInput).toLowerCase(Locale.ROOT))) {
                             ((Adapter) binding.logsRecyclerView.getAdapter()).updateList(map);
                         }
                     } else {
@@ -241,7 +241,7 @@ public class LogReaderActivity extends BaseAppCompatActivity {
                     }
                 } else if (map.containsKey("pkgName") && pkgFilterList.contains(map.get("pkgName").toString())) {
                     if (!Helper.getText(binding.searchInput).isEmpty()) {
-                        if (map.get("logRaw").toString().toLowerCase().contains(Helper.getText(binding.searchInput).toLowerCase())) {
+                        if (map.get("logRaw").toString().toLowerCase(Locale.ROOT).contains(Helper.getText(binding.searchInput).toLowerCase(Locale.ROOT))) {
                             ((Adapter) binding.logsRecyclerView.getAdapter()).updateList(map);
                         }
                     } else {

@@ -21,6 +21,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Objects;
+import java.util.Locale;
 
 import a.a.a.jC;
 import a.a.a.mB;
@@ -124,7 +125,7 @@ public class ManageAppCompatActivity extends BaseAppCompatActivity {
                 new TabLayout.OnTabSelectedListener() {
                     @Override
                     public void onTabSelected(TabLayout.Tab tab) {
-                        var widget = tab.getTag().toString().toLowerCase();
+                        var widget = tab.getTag().toString().toLowerCase(Locale.ROOT);
                         tabSelected = widget;
                         adapter.submitList(filterInjections(widget));
                     }

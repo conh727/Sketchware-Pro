@@ -27,6 +27,7 @@ import java.util.zip.CRC32;
 import java.util.zip.Inflater;
 import java.util.zip.InflaterInputStream;
 import java.util.zip.ZipEntry;
+import java.util.Locale;
 
 import kellinwood.logging.Logger;
 
@@ -87,7 +88,7 @@ public class ZioEntry implements Cloneable {
         this.compressedSize = this.size;
 
         if (log.isDebugEnabled()) 
-            log.debug(String.format("Computing CRC for %s, size=%d",sourceDataFile,size));
+            log.debug(String.format(Locale.ROOT, "Computing CRC for %s, size=%d",sourceDataFile,size));
         
         // compute CRC
         CRC32 crc = new CRC32();
@@ -290,7 +291,7 @@ public class ZioEntry implements Cloneable {
         if (debug) log.debug(String.format("Data position 0x%08x", output.getFilePointer()));
         if (data != null) {
             output.writeBytes( data);
-            if (debug) log.debug(String.format("Wrote %d bytes", data.length));
+            if (debug) log.debug(String.format(Locale.ROOT, "Wrote %d bytes", data.length));
         }
         else {
 
@@ -305,7 +306,7 @@ public class ZioEntry implements Cloneable {
                 int numRead = zipInput.in.read( buffer, 0, (int)Math.min( compressedSize -  totalCount, bufferSize));  
                 if (numRead > 0) {
                     output.writeBytes(buffer, 0, numRead);
-                    if (debug) log.debug(String.format("Wrote %d bytes", numRead));
+                    if (debug) log.debug(String.format(Locale.ROOT, "Wrote %d bytes", numRead));
                     totalCount += numRead;
                 }
                 else throw new IllegalStateException(String.format("EOF reached while copying %s with %d bytes left to go", filename, compressedSize -  totalCount));

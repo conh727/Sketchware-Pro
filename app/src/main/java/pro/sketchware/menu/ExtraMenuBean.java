@@ -27,6 +27,7 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.Locale;
 
 import a.a.a.Ss;
 import a.a.a.eC;
@@ -104,11 +105,11 @@ public class ExtraMenuBean {
         searchInput.addTextChangedListener(new BaseTextWatcher() {
             @Override
             public void afterTextChanged(Editable s) {
-                String filterText = s.toString().toLowerCase();
+                String filterText = s.toString().toLowerCase(Locale.ROOT);
                 for (int i = 0; i < viewGroup.getChildCount(); i++) {
                     View childView = viewGroup.getChildAt(i);
                     if (childView instanceof TextView textView) {
-                        String itemText = Helper.getText(textView).toLowerCase();
+                        String itemText = Helper.getText(textView).toLowerCase(Locale.ROOT);
                         if (itemText.contains(filterText)) {
                             textView.setVisibility(View.VISIBLE);
                         } else {

@@ -10,6 +10,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.stream.Collectors;
+import java.util.Locale;
 
 import pro.sketchware.activities.resourceseditor.ResourcesEditorActivity;
 import pro.sketchware.activities.resourceseditor.components.models.ColorModel;
@@ -69,10 +70,10 @@ public class ColorsAdapter extends RecyclerView.Adapter<ColorsAdapter.ViewHolder
         if (newText == null || newText.isEmpty()) {
             filteredData = new ArrayList<>(originalData); // Reset to original data
         } else {
-            String filterText = newText.toLowerCase().trim();
+            String filterText = newText.toLowerCase(Locale.ROOT).trim();
             filteredData = originalData.stream()
-                    .filter(item -> item.getColorName().toLowerCase().contains(filterText) ||
-                            item.getColorValue().toLowerCase().contains(filterText))
+                    .filter(item -> item.getColorName().toLowerCase(Locale.ROOT).contains(filterText) ||
+                            item.getColorValue().toLowerCase(Locale.ROOT).contains(filterText))
                     .collect(Collectors.toCollection(ArrayList::new));
         }
         notifyDataSetChanged();

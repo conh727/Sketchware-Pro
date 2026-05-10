@@ -38,6 +38,11 @@ public class ProjectSettingsDialog {
         binding.etMinimumSdkVersion.setText(settings.getValue(ProjectSettings.SETTING_MINIMUM_SDK_VERSION, String.valueOf(VAR_DEFAULT_MIN_SDK_VERSION)));
         binding.etTargetSdkVersion.setText(settings.getValue(ProjectSettings.SETTING_TARGET_SDK_VERSION, String.valueOf(VAR_DEFAULT_TARGET_SDK_VERSION)));
         binding.etApplicationClassName.setText(settings.getValue(ProjectSettings.SETTING_APPLICATION_CLASS, ".SketchApplication"));
+        String sourceLanguage = settings.getValue(ProjectSettings.SETTING_SOURCE_LANGUAGE, ProjectSettings.SETTING_SOURCE_LANGUAGE_JAVA);
+        binding.rbSourceLanguageKotlin.setChecked(ProjectSettings.SETTING_SOURCE_LANGUAGE_KOTLIN.equals(sourceLanguage));
+        binding.rbSourceLanguageJava.setChecked(!ProjectSettings.SETTING_SOURCE_LANGUAGE_KOTLIN.equals(sourceLanguage));
+        binding.cbEnableKotlinCoroutines.setChecked(
+                settings.getValue(ProjectSettings.SETTING_ENABLE_KOTLIN_COROUTINES, "false").equals("true"));
 
         binding.cbEnableViewbinding.setChecked(
                 settings.getValue(ProjectSettings.SETTING_ENABLE_VIEWBINDING, "false").equals("true"));
@@ -49,10 +54,13 @@ public class ProjectSettingsDialog {
         binding.enableViewbinding.setOnClickListener(v -> binding.cbEnableViewbinding.performClick());
         binding.removeOldMethods.setOnClickListener(v -> binding.cbRemoveOldMethods.performClick());
         binding.useNewMaterialComponentsAppTheme.setOnClickListener(v -> binding.cbUseNewMaterialComponentsAppTheme.performClick());
+        binding.enableKotlinCoroutines.setOnClickListener(v -> binding.cbEnableKotlinCoroutines.performClick());
 
         binding.etMinimumSdkVersion.setTag(ProjectSettings.SETTING_MINIMUM_SDK_VERSION);
         binding.etTargetSdkVersion.setTag(ProjectSettings.SETTING_TARGET_SDK_VERSION);
         binding.etApplicationClassName.setTag(ProjectSettings.SETTING_APPLICATION_CLASS);
+        binding.rgSourceLanguage.setTag(ProjectSettings.SETTING_SOURCE_LANGUAGE);
+        binding.cbEnableKotlinCoroutines.setTag(ProjectSettings.SETTING_ENABLE_KOTLIN_COROUTINES);
         binding.cbEnableViewbinding.setTag(ProjectSettings.SETTING_ENABLE_VIEWBINDING);
         binding.cbRemoveOldMethods.setTag(ProjectSettings.SETTING_DISABLE_OLD_METHODS);
         binding.cbUseNewMaterialComponentsAppTheme.setTag(ProjectSettings.SETTING_ENABLE_BRIDGELESS_THEMES);
@@ -63,6 +71,8 @@ public class ProjectSettingsDialog {
                 binding.etMinimumSdkVersion,
                 binding.etTargetSdkVersion,
                 binding.etApplicationClassName,
+                binding.rgSourceLanguage,
+                binding.cbEnableKotlinCoroutines,
                 binding.cbEnableViewbinding,
                 binding.cbRemoveOldMethods,
                 binding.cbUseNewMaterialComponentsAppTheme

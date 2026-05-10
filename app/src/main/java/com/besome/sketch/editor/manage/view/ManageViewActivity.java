@@ -217,7 +217,7 @@ public class ManageViewActivity extends BaseAppCompatActivity implements OnClick
     @SuppressLint("MissingSuperCall")
 
     @Override
-    public void onBackPressed() {
+    protected void handleBackPressed() {
         if (selecting) {
             a(false);
         } else {
@@ -273,7 +273,7 @@ public class ManageViewActivity extends BaseAppCompatActivity implements OnClick
 
         setContentView(R.layout.manage_view);
         MaterialToolbar topAppBar = findViewById(R.id.topAppBar);
-        topAppBar.setNavigationOnClickListener(v -> onBackPressed());
+        topAppBar.setNavigationOnClickListener(v -> getOnBackPressedDispatcher().onBackPressed());
 
         actionButtonsContainer = findViewById(R.id.layout_btn_group);
         Button delete = findViewById(R.id.btn_delete);

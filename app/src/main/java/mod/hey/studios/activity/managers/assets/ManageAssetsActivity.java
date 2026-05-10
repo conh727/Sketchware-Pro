@@ -68,7 +68,6 @@ public class ManageAssetsActivity extends BaseAppCompatActivity {
         setContentView(binding.getRoot());
 
         sc_id = getIntent().getStringExtra("sc_id");
-        Helper.fixFileprovider();
         setupUI();
 
         fpu = new FilePathUtil();
@@ -108,12 +107,12 @@ public class ManageAssetsActivity extends BaseAppCompatActivity {
     }
 
     @Override
-    public void onBackPressed() {
+    protected void handleBackPressed() {
         if (Objects.equals(
                 Uri.parse(current_path).getPath(),
                 Uri.parse(fpu.getPathAssets(sc_id)).getPath()
         )) {
-            super.onBackPressed();
+            super.handleBackPressed();
         } else {
             current_path = current_path.substring(0, current_path.lastIndexOf(File.separator));
             refresh();
@@ -389,10 +388,11 @@ public class ManageAssetsActivity extends BaseAppCompatActivity {
 
                 startActivity(launchIntent);
             } else {
-                Intent viewIntent = new Intent(Intent.ACTION_VIEW);
-
-                viewIntent.setDataAndType(Uri.fromFile(new File(getItem(position))), "*/*");
-                viewIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                Intent viewIntent = Helper.createViewFileIntent(
+                        ManageAssetsActivity.this,
+                        new File(getItem(position)),
+                        "*/*"
+                );
 
                 startActivity(viewIntent);
             }

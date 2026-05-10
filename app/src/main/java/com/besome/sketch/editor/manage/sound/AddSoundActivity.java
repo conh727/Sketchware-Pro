@@ -26,6 +26,7 @@ import com.google.android.material.textfield.TextInputLayout;
 import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.Timer;
 import java.util.TimerTask;
@@ -274,7 +275,7 @@ public class AddSoundActivity extends BaseDialogActivity implements View.OnClick
                         timer.cancel();
                     } else {
                         int currentPosition = nowPlayingPlayer.getCurrentPosition() / 1000;
-                        nowPlayingProgress.setText(String.format("%d:%02d", currentPosition / 60, currentPosition % 60));
+                        nowPlayingProgress.setText(String.format(Locale.ROOT, "%d:%02d", currentPosition / 60, currentPosition % 60));
                         nowPlayingProgressBar.setProgress(nowPlayingPlayer.getCurrentPosition() / 100);
                     }
                 });
@@ -312,7 +313,7 @@ public class AddSoundActivity extends BaseDialogActivity implements View.OnClick
                 nowPlayingProgressBar.setProgress(0);
 
                 int duration = mp.getDuration() / 1000;
-                nowPlayingTotalDuration.setText(String.format("%d:%02d", duration / 60, duration % 60));
+                nowPlayingTotalDuration.setText(String.format(Locale.ROOT, "%d:%02d", duration / 60, duration % 60));
 
                 nowPlayingFilename.setText(editingSound ? soundUri.getLastPathSegment() : getFilenameOfPickedFile(soundUri));
 

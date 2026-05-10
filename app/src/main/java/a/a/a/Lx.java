@@ -9,11 +9,13 @@ import com.google.gson.Gson;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 
 import mod.agus.jcoderz.editor.event.ManageEvent;
 import mod.agus.jcoderz.handle.component.ConstVarComponent;
 import mod.hey.studios.build.BuildSettings;
+import mod.hey.studios.project.ProjectSettings;
 import mod.hey.studios.moreblock.ReturnMoreblockManager;
 import mod.hey.studios.util.Helper;
 import mod.hilal.saif.components.ComponentsHandler;
@@ -37,6 +39,7 @@ public class Lx {
     public static String getBuildGradleString(int compileSdkVersion, int minSdkVersion, String targetSdkVersion, jq metadata, boolean isViewBindingEnabled) {
         StringBuilder content = new StringBuilder("plugins {\r\n" +
                 "id 'com.android.application'\r\n" +
+                "id 'org.jetbrains.kotlin.android'\r\n" +
                 "}\r\n" +
                 "\r\n" +
                 "android {\r\n" +
@@ -84,7 +87,14 @@ public class Lx {
         content.append("}\r\n")
                 .append("\r\n")
                 .append("dependencies {\r\n")
-                .append("implementation fileTree(dir: 'libs', include: ['*.jar'])\r\n");
+                .append("implementation fileTree(dir: 'libs', include: ['*.jar'])\r\n")
+                .append("implementation 'org.jetbrains.kotlin:kotlin-stdlib:2.1.21'\r\n");
+        ProjectSettings projectSettings = new ProjectSettings(metadata.sc_id);
+        if (ProjectSettings.SETTING_GENERIC_VALUE_TRUE.equals(projectSettings.getValue(
+                ProjectSettings.SETTING_ENABLE_KOTLIN_COROUTINES,
+                ProjectSettings.SETTING_GENERIC_VALUE_FALSE))) {
+            content.append("implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1'\r\n");
+        }
 
         List<BuiltInLibraries.BuiltInLibrary> excludedLibraries = ExcludeBuiltInLibrariesActivity.getExcludedLibraries(metadata.sc_id);
         if (isLibraryNotExcluded(BuiltInLibraries.ANDROIDX_APPCOMPAT, excludedLibraries) && metadata.g) {
@@ -215,7 +225,7 @@ public class Lx {
             default -> "";
         };
 
-        return "case REQ_CD_" + componentName.toUpperCase() + ":\r\n" +
+        return "case REQ_CD_" + componentName.toUpperCase(Locale.ROOT) + ":\r\n" +
                 "if (_resultCode == Activity.RESULT_OK) {\r\n" +
                 componentLogic + "\r\n" +
                 onSuccessLogic + "\r\n" +
@@ -247,7 +257,7 @@ public class Lx {
     public static String a(String widgetName, boolean isViewBindingEnabled) {
         if (isViewBindingEnabled)
             widgetName = ViewBindingBuilder.generateParameterFromId(widgetName);
-        return widgetName.substring(0, 1).toUpperCase() +
+        return widgetName.substring(0, 1).toUpperCase(Locale.ROOT) +
                 widgetName.substring(1) +
                 "Adapter";
     }
@@ -256,7 +266,7 @@ public class Lx {
      * @return A component request code constant declaration
      */
     public static String getRequestCodeConstant(String componentName, int value) {
-        return "public final int REQ_CD_" + componentName.toUpperCase() + " = " + value + ";";
+        return "public final int REQ_CD_" + componentName.toUpperCase(Locale.ROOT) + " = " + value + ";";
     }
 
     public static String getEventCode(String targetId, String eventName, String eventLogic) {
@@ -1594,6 +1604,7 @@ public class Lx {
                 "    }\r\n" +
                 "    dependencies {\r\n" +
                 "        classpath 'com.android.tools.build:gradle:" + androidGradlePluginVersion + "'\r\n" +
+                "        classpath 'org.jetbrains.kotlin:kotlin-gradle-plugin:2.1.21'\r\n" +
                 "        classpath 'com.google.gms:google-services:" + googleMobileServicesVersion + "'\r\n" +
                 "        // NOTE: Do not place your application dependencies here; they belong\r\n" +
                 "        // in the individual module build.gradle files\r\n" +

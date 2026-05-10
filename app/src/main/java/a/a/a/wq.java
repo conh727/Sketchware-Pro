@@ -1,11 +1,11 @@
 package a.a.a;
 
 import android.content.Context;
-import android.os.Environment;
 
 import java.io.File;
 
 import pro.sketchware.SketchApplication;
+import pro.sketchware.storage.StoragePaths;
 
 public class wq {
 
@@ -52,7 +52,7 @@ public class wq {
     public static final String EXTRA_DATA_EXPORT = EXTRA_SYSTEM_DATA + File.separator + "export";
 
     public static String getAbsolutePathOf(String path) {
-        return new File(Environment.getExternalStorageDirectory(), path).getAbsolutePath();
+        return StoragePaths.resolveLegacyRelativePath(path).getAbsolutePath();
     }
 
     public static String a() {

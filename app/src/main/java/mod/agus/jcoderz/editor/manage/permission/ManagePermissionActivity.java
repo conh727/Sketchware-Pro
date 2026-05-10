@@ -17,6 +17,7 @@ import com.google.gson.Gson;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.Objects;
+import java.util.Locale;
 
 import dev.chrisbanes.insetter.Insetter;
 import pro.sketchware.R;
@@ -120,11 +121,11 @@ public class ManagePermissionActivity extends BaseAppCompatActivity {
     }
 
     private void filterList(String query) {
-        String lowerCaseQuery = query.toLowerCase();
+        String lowerCaseQuery = query.toLowerCase(Locale.ROOT);
         ArrayList<String> filtered = new ArrayList<>();
 
         for (String item : arrayList) {
-            if (item.toLowerCase().contains(lowerCaseQuery)) {
+            if (item.toLowerCase(Locale.ROOT).contains(lowerCaseQuery)) {
                 filtered.add(item);
             }
         }

@@ -305,14 +305,14 @@ public class PropertyInputItem extends RelativeLayout implements View.OnClickLis
                             binding.slider.setValue(inputValue);
                             binding.tiInput.setError(null);
                         } else {
-                            binding.tiInput.setError(String.format("Value must be between 0 and %.0f", maxLimit));
+                            binding.tiInput.setError(String.format(Locale.ROOT, "Value must be between 0 and %.0f", maxLimit));
                         }
                     } else {
                         if (inputValue >= minValue && inputValue <= maxValue) {
                             binding.slider.setValue(inputValue);
                             binding.tiInput.setError(null);
                         } else {
-                            binding.tiInput.setError(String.format("Value must be between %.1f and %.1f", minValue, maxValue));
+                            binding.tiInput.setError(String.format(Locale.ROOT, "Value must be between %.1f and %.1f", minValue, maxValue));
                         }
                     }
                 } catch (NumberFormatException e) {
@@ -423,7 +423,7 @@ public class PropertyInputItem extends RelativeLayout implements View.OnClickLis
         } else if (isInteger) {
             textView.setText(String.valueOf(Math.round(value)));
         } else {
-            textView.setText(String.format("%.2f", value));
+            textView.setText(String.format(Locale.ROOT, "%.2f", value));
         }
     }
 

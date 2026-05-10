@@ -23,6 +23,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Locale;
 
 import a.a.a.eC;
 import a.a.a.jC;
@@ -151,7 +152,7 @@ public class StringsAdapter extends RecyclerView.Adapter<StringsAdapter.ViewHold
             for (HashMap<String, Object> item : originalData) {
                 String key = (String) item.get("key");
                 String text = (String) item.get("text");
-                if (key != null && key.toLowerCase().contains(query) || text != null && text.toLowerCase().contains(query)) {
+                if (key != null && key.toLowerCase(Locale.ROOT).contains(query) || text != null && text.toLowerCase(Locale.ROOT).contains(query)) {
                     filteredData.add(item);
                 }
             }

@@ -65,7 +65,7 @@ public class ManageImageActivity extends BaseAppCompatActivity implements ViewPa
     @SuppressLint("MissingSuperCall")
 
     @Override
-    public void onBackPressed() {
+    protected void handleBackPressed() {
         if (projectImagesFragment.isSelecting) {
             projectImagesFragment.a(false);
         } else if (collectionImagesFragment.isSelecting()) {
@@ -92,7 +92,7 @@ public class ManageImageActivity extends BaseAppCompatActivity implements ViewPa
         binding.topAppBar.setTitle(R.string.design_actionbar_title_manager_image);
         binding.topAppBar.setNavigationOnClickListener(v -> {
             if (!mB.a()) {
-                onBackPressed();
+                getOnBackPressedDispatcher().onBackPressed();
             }
         });
         if (savedInstanceState == null) {

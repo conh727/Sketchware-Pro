@@ -482,9 +482,9 @@ public class SrcCodeEditor extends BaseAppCompatActivity {
     }
 
     @Override
-    public void onBackPressed() {
+    protected void handleBackPressed() {
         if (beforeContent.equals(binding.editor.getText().toString())) {
-            super.onBackPressed();
+            super.handleBackPressed();
         } else {
             MaterialAlertDialogBuilder dialog = new MaterialAlertDialogBuilder(this);
             dialog.setIcon(R.drawable.ic_warning_96dp);

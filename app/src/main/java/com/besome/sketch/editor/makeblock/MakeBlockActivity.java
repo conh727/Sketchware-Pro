@@ -43,9 +43,9 @@ public class MakeBlockActivity extends BaseAppCompatActivity {
     }
 
     @Override
-    public void onBackPressed() {
+    protected void handleBackPressed() {
         if (makeBlock.a()) {
-            super.onBackPressed();
+            super.handleBackPressed();
         } else {
             goBackDialog();
         }

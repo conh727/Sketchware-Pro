@@ -35,6 +35,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.Executors;
+import java.util.Locale;
 
 import a.a.a.MA;
 import a.a.a.mB;
@@ -561,7 +562,7 @@ public class ManageLocalLibraryActivity extends BaseAppCompatActivity {
                 filteredLocalLibraries.addAll(localLibraries);
             } else {
                 for (LocalLibrary library : localLibraries) {
-                    if (library.getName().toLowerCase().contains(query.toLowerCase())) {
+                    if (library.getName().toLowerCase(Locale.ROOT).contains(query.toLowerCase(Locale.ROOT))) {
                         filteredLocalLibraries.add(library);
                     }
                 }

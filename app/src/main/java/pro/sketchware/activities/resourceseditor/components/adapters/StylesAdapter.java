@@ -11,6 +11,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 
 import pro.sketchware.activities.resourceseditor.components.fragments.StylesEditor;
 import pro.sketchware.activities.resourceseditor.components.fragments.ThemesEditor;
@@ -54,7 +55,7 @@ public class StylesAdapter extends RecyclerView.Adapter<StylesAdapter.StyleViewH
         stylesList.clear();
 
         for (StyleModel style : originalList) {
-            if (style.getStyleName().toLowerCase().contains(newText)) {
+            if (style.getStyleName().toLowerCase(Locale.ROOT).contains(newText)) {
                 stylesList.add(style);
             }
         }

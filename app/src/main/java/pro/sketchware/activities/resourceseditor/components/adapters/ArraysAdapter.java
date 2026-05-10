@@ -11,6 +11,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 
 import pro.sketchware.activities.resourceseditor.components.fragments.ArraysEditor;
 import pro.sketchware.activities.resourceseditor.components.models.ArrayModel;
@@ -53,7 +54,7 @@ public class ArraysAdapter extends RecyclerView.Adapter<ArraysAdapter.ArrayViewH
         arraysList.clear();
 
         for (ArrayModel array : originalList) {
-            if (array.getArrayName().toLowerCase().contains(newText)) {
+            if (array.getArrayName().toLowerCase(Locale.ROOT).contains(newText)) {
                 arraysList.add(array);
             }
         }

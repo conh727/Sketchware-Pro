@@ -16,6 +16,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.provider.Settings;
 import android.util.Log;
 import android.util.Pair;
 import android.view.Menu;
@@ -367,8 +368,8 @@ public class DesignActivity extends BaseAppCompatActivity implements View.OnClic
                     Shell.cmd("cat " + apkUri + " | pm install -S " + length).to(stdout, stderr).submit(result -> {
                         if (result.isSuccess()) {
                             SketchwareUtil.toast("Package installed successfully!");
-                            
-if (ConfigActivity.isSettingEnabled(ConfigActivity.SETTING_ROOT_AUTO_OPEN_AFTER_INSTALLING)) {
+
+                            if (ConfigActivity.isSettingEnabled(ConfigActivity.SETTING_ROOT_AUTO_OPEN_AFTER_INSTALLING)) {
                                 Intent launcher = getPackageManager().getLaunchIntentForPackage(q.packageName);
                                 if (launcher != null) {
                                     startActivity(launcher);
@@ -384,14 +385,24 @@ if (ConfigActivity.isSettingEnabled(ConfigActivity.SETTING_ROOT_AUTO_OPEN_AFTER_
                     });
                 } else {
                     SketchwareUtil.toastError("No root access granted. Continuing using default package install prompt.");
-                    
-requestPackageInstallerInstall();
+
+                    requestPackageInstallerInstall();
                 }
             });
         }
     }
 
     private void requestPackageInstallerInstall() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !getPackageManager().canRequestPackageInstalls()) {
+            Intent settingsIntent = new Intent(
+                    Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                    Uri.parse("package:" + getPackageName())
+            );
+            SketchwareUtil.toast("Allow Sketchware Pro to install the generated APK, then tap install again.");
+            startActivity(settingsIntent);
+            return;
+        }
+
         Intent intent = new Intent(Intent.ACTION_VIEW);
         Uri apkUri = FileProvider.getUriForFile(getApplicationContext(), getApplicationContext().getPackageName() + ".provider", new File(q.finalToInstallApkPath));
         intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
@@ -405,7 +416,7 @@ requestPackageInstallerInstall();
     @SuppressLint("MissingSuperCall")
 
     @Override
-    public void onBackPressed() {
+    protected void handleBackPressed() {
         if (drawer.isDrawerOpen(GravityCompat.END)) {
             drawer.closeDrawer(GravityCompat.END);
         } else if (viewTabAdapter.isPropertyViewVisible()) {
@@ -460,7 +471,7 @@ requestPackageInstallerInstall();
         Toolbar toolbar = findViewById(R.id.toolbar);
         toolbar.setSubtitle(sc_id);
         setSupportActionBar(toolbar);
-        toolbar.setNavigationOnClickListener(v -> onBackPressed());
+        toolbar.setNavigationOnClickListener(v -> getOnBackPressedDispatcher().onBackPressed());
 
         drawer = findViewById(R.id.drawer_layout);
         drawer.setDrawerLockMode(DrawerLayout.LOCK_MODE_LOCKED_CLOSED);

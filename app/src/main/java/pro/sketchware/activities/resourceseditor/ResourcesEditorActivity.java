@@ -27,6 +27,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.Locale;
 
 import a.a.a.jC;
 import a.a.a.lC;
@@ -313,7 +314,7 @@ public class ResourcesEditorActivity extends BaseAppCompatActivity {
             searchView.setOnQueryTextListener(new SearchView.OnQueryTextListener() {
                 @Override
                 public boolean onQueryTextChange(String newText) {
-                    newText = newText.toLowerCase().trim();
+                    newText = newText.toLowerCase(Locale.ROOT).trim();
                     int currentItem = binding.viewPager.getCurrentItem();
                     if (currentItem == 0) {
                         stringsEditor.adapter.filter(newText);

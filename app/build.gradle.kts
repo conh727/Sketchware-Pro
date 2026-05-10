@@ -4,7 +4,7 @@ val generatedNativeBuildTools = layout.buildDirectory.dir("generated/sketchwareN
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
-    alias(libs.plugins.kotlin.kapt)
+    alias(libs.plugins.kotlin.ksp)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.google.services)
     alias(libs.plugins.firebase.crashlytics)
@@ -28,7 +28,7 @@ android {
 
     defaultConfig {
         applicationId = "pro.sketchware"
-        targetSdk = 34
+        targetSdk = 36
         minSdk = 26
         versionCode = 150
         versionName = "v7.0.0"
@@ -44,21 +44,47 @@ android {
             keyAlias = "testkey"
             keyPassword = "testkey"
         }
+
+        val releaseKeystorePath = System.getenv("RELEASE_KEYSTORE_PATH")
+        val releaseKeystorePassword = System.getenv("RELEASE_KEYSTORE_PASSWORD")
+        val releaseKeyAlias = System.getenv("RELEASE_KEY_ALIAS")
+        val releaseKeyPassword = System.getenv("RELEASE_KEY_PASSWORD")
+
+        if (!releaseKeystorePath.isNullOrBlank() &&
+            !releaseKeystorePassword.isNullOrBlank() &&
+            !releaseKeyAlias.isNullOrBlank() &&
+            !releaseKeyPassword.isNullOrBlank()
+        ) {
+            create("release") {
+                storeFile = file(releaseKeystorePath)
+                storePassword = releaseKeystorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
+        }
     }
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
-                getDefaultProguardFile("proguard-android-optimize.txt"),
+                getDefaultProguardFile("proguard-android.txt"),
                 "proguard-rules.pro"
             )
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfigs.findByName("release")?.let {
+                signingConfig = it
+            }
+            firebaseCrashlytics {
+                mappingFileUploadEnabled = !secrets.isNullOrBlank()
+            }
         }
     }
 
     packaging {
         jniLibs {
+            // Sketchware executes bundled build tools such as libaapt2.so from
+            // applicationInfo.nativeLibraryDir while compiling user projects.
             useLegacyPackaging = true
         }
 
@@ -95,14 +121,6 @@ android {
     }
 }
 
-kapt {
-    correctErrorTypes = true
-}
-
-hilt {
-    enableAggregatingTask = false
-}
-
 configurations.named("implementation") {
     exclude(group = "javax.inject", module = "javax.inject")
     exclude(group = "org.jetbrains.kotlin", module = "kotlin-scripting-compiler-embeddable")
@@ -121,8 +139,8 @@ dependencies {
     implementation(libs.bundles.architecture)
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)
-    kapt(libs.hilt.compiler)
-    kapt(libs.androidx.room.compiler)
+    ksp(libs.hilt.compiler)
+    ksp(libs.androidx.room.compiler)
 
     implementation(libs.bundles.image)
 
@@ -131,9 +149,10 @@ dependencies {
 
     implementation(libs.bundles.coil)
 
-    implementation(libs.bundles.bundletool)
+    implementation(libs.protobuf.java)
     implementation(libs.sdklib) {
         exclude(group = "com.intellij", module = "annotations")
+        exclude(group = "net.sf.kxml", module = "kxml2")
     }
 
     implementation(libs.bundles.shrinker)
@@ -149,7 +168,8 @@ dependencies {
     implementation(libs.ecj)
     implementation(libs.stax.api)
 
-    implementation(libs.bundles.kotlin.compiler)
+    implementation(libs.nb.javac.android)
+    implementation(libs.woodstox.core)
     compileOnly(libs.kotlin.compiler)
 
     implementation(libs.dependencyresolver)
@@ -166,19 +186,16 @@ dependencies {
     implementation(libs.bundles.firebase)
 
     coreLibraryDesugaring(libs.desugar.jdk.libs.nio)
+
+    testImplementation(libs.junit)
 }
 
 tasks.register("createMockGoogleServices") {
     doLast {
-        if (!secrets.isNullOrBlank()) {
-            file("google-services.json").writeText(secrets)
-            return@doLast
-        }
-
-        val mockFile = file("src/debug/google-services.json")
-        if (!mockFile.exists()) {
-            mockFile.parentFile.mkdirs()
-            val mockContent = """
+        val googleServicesContent = if (!secrets.isNullOrBlank()) {
+            secrets
+        } else {
+            """
                 {
                   "project_info": {
                     "project_number": "123456789000",
@@ -210,7 +227,14 @@ tasks.register("createMockGoogleServices") {
                   "configuration_version": "1"
                 }
             """.trimIndent()
-            mockFile.writeText(mockContent)
+        }
+
+        listOf("debug", "release").forEach { variant ->
+            val googleServicesFile = file("src/$variant/google-services.json")
+            if (!googleServicesFile.exists() || !secrets.isNullOrBlank()) {
+                googleServicesFile.parentFile.mkdirs()
+                googleServicesFile.writeText(googleServicesContent)
+            }
         }
     }
 }
@@ -238,4 +262,8 @@ tasks.register<Sync>("prepareNativeBuildTools") {
 tasks.named("preBuild") {
     dependsOn("createMockGoogleServices")
     dependsOn("prepareNativeBuildTools")
+}
+
+tasks.matching { it.name == "uploadCrashlyticsMappingFileRelease" }.configureEach {
+    enabled = !secrets.isNullOrBlank()
 }

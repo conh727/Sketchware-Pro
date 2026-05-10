@@ -33,6 +33,7 @@ class KotlinCompiler(
                 return
             }
         }
+        val kotlinSourceCount = filesToCompile.count { it.extension == "kt" }
 
         val mKotlinHome = File(KotlinCompilerBridge.getKotlinHome(workspace)).apply { mkdirs() }
         // Output in the same place as ecj, makes everything easier
@@ -77,7 +78,18 @@ class KotlinCompiler(
 
         if (collector.hasErrors()) {
             LogUtil.e(TAG, "Failed to compile Kotlin files")
-            throw Exception(collector.getDiagnostics(areWarningsEnabled()))
+            val diagnostics = collector.getDiagnostics(areWarningsEnabled()).ifBlank {
+                "Kotlin compiler failed without detailed diagnostics."
+            }
+            throw Exception(
+                buildString {
+                    append("Kotlin compilation failed for ")
+                    append(kotlinSourceCount)
+                    append(" Kotlin source file(s).")
+                    append(System.lineSeparator())
+                    append(diagnostics)
+                }
+            )
         } else {
             LogUtil.d(
                 TAG,

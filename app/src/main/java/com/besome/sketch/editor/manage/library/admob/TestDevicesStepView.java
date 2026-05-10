@@ -23,6 +23,7 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.stream.Collectors;
+import java.util.Locale;
 
 import a.a.a.NB;
 import a.a.a.Uu;
@@ -43,7 +44,7 @@ public class TestDevicesStepView extends LinearLayout implements Uu, View.OnClic
     }
 
     private String getCurrentDeviceId() {
-        return a(Settings.Secure.getString(getContext().getContentResolver(), "android_id")).toUpperCase();
+        return a(Settings.Secure.getString(getContext().getContentResolver(), "android_id")).toUpperCase(Locale.ROOT);
     }
 
     @Override

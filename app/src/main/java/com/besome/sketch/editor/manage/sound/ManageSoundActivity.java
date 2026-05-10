@@ -43,7 +43,7 @@ public class ManageSoundActivity extends BaseAppCompatActivity implements ViewPa
     @SuppressLint("MissingSuperCall")
 
     @Override
-    public void onBackPressed() {
+    protected void handleBackPressed() {
         if (projectSounds.isSelecting) {
             projectSounds.setSelecting(false);
         } else if (collectionSounds.isSelecting()) {
@@ -72,7 +72,7 @@ public class ManageSoundActivity extends BaseAppCompatActivity implements ViewPa
 
         binding.toolbar.setNavigationOnClickListener(v -> {
             if (!mB.a()) {
-                onBackPressed();
+                getOnBackPressedDispatcher().onBackPressed();
             }
         });
         sc_id = savedInstanceState == null ? getIntent().getStringExtra("sc_id") : savedInstanceState.getString("sc_id");

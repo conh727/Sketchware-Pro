@@ -7,7 +7,6 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import android.os.Environment
 import android.provider.Settings
 import android.view.LayoutInflater
 import android.view.Menu
@@ -33,6 +32,7 @@ import com.besome.sketch.export.ExportProjectActivity
 import com.besome.sketch.projects.MyProjectSettingActivity
 import com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton
 import com.google.android.material.transition.MaterialFadeThrough
+import dagger.hilt.android.AndroidEntryPoint
 import dev.chrisbanes.insetter.Insetter
 import mod.hey.studios.project.ProjectTracker
 import mod.hey.studios.project.backup.BackupRestoreManager
@@ -43,6 +43,7 @@ import pro.sketchware.presentation.projects.ProjectsScreen
 import pro.sketchware.presentation.projects.ProjectsViewModel
 import pro.sketchware.presentation.theme.SketchwareComposeTheme
 
+@AndroidEntryPoint
 class ProjectsFragment : DA() {
     private val viewModel: ProjectsViewModel by viewModels()
     private var composeView: ComposeView? = null
@@ -155,7 +156,7 @@ class ProjectsFragment : DA() {
 
     override fun c(): Boolean {
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            Environment.isExternalStorageManager()
+            true
         } else {
             ContextCompat.checkSelfPermission(requireContext(), Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED &&
                     ContextCompat.checkSelfPermission(requireContext(), Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED

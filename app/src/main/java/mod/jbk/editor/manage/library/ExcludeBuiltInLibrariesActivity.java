@@ -47,6 +47,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.Locale;
 
 import a.a.a.MA;
 import mod.hey.studios.util.Helper;
@@ -169,7 +170,7 @@ public class ExcludeBuiltInLibrariesActivity extends BaseAppCompatActivity {
         getSupportActionBar().setDisplayShowTitleEnabled(true);
         getSupportActionBar().setDisplayHomeAsUpEnabled(true);
         getSupportActionBar().setTitle("Exclude built-in libraries");
-        binding.toolbar.setNavigationOnClickListener(view -> onBackPressed());
+        binding.toolbar.setNavigationOnClickListener(view -> getOnBackPressedDispatcher().onBackPressed());
 
         binding.tvEnable.setText(Helper.getResString(R.string.design_library_settings_title_enabled));
 
@@ -202,9 +203,9 @@ public class ExcludeBuiltInLibrariesActivity extends BaseAppCompatActivity {
     }
 
     @Override
-    public void onBackPressed() {
+    protected void handleBackPressed() {
         if (config != null && config.first.equals(isExcludingEnabled) && config.second.equals(excludedLibraries)) {
-            super.onBackPressed();
+            super.handleBackPressed();
         } else {
             k();
             try {
@@ -444,7 +445,7 @@ public class ExcludeBuiltInLibrariesActivity extends BaseAppCompatActivity {
         public void filter(String query) {
             filteredLibraries = new ArrayList<>();
             for (BuiltInLibraries.BuiltInLibrary library : libraries) {
-                if (library.getName().toLowerCase().contains(query.toLowerCase())) {
+                if (library.getName().toLowerCase(Locale.ROOT).contains(query.toLowerCase(Locale.ROOT))) {
                     filteredLibraries.add(library);
                 }
             }

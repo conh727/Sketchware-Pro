@@ -34,6 +34,7 @@ import dev.pranav.filepicker.FilePickerCallback;
 import dev.pranav.filepicker.FilePickerDialogFragment;
 import dev.pranav.filepicker.FilePickerOptions;
 import mod.hey.studios.code.SrcCodeEditor;
+import mod.hey.studios.compiler.kotlin.KotlinActivityGenerator;
 import mod.hey.studios.util.Helper;
 import pro.sketchware.R;
 import pro.sketchware.databinding.DialogCreateNewFileLayoutBinding;
@@ -48,7 +49,13 @@ import pro.sketchware.utility.SketchwareUtil;
 public class ManageJavaActivity extends BaseAppCompatActivity {
 
     // works for both Java & Kotlin files
-    private static final String PACKAGE_DECL_REGEX = "package (.*?);?\\n";
+    private static final String PACKAGE_DECL_REGEX = "(?m)^\\s*package\\s+([^;\\r\\n]+)\\s*;?\\s*(?:\\r?\\n|$)";
+    private static final String MENU_ADD_JAVA_ACTIVITY = "Add Java Activity to manifest";
+    private static final String MENU_ADD_KOTLIN_ACTIVITY = "Add Kotlin Activity to manifest";
+    private static final String MENU_REMOVE_ACTIVITY = "Remove Activity from manifest";
+    private static final String MENU_ADD_JAVA_SERVICE = "Add Java Service to manifest";
+    private static final String MENU_ADD_KOTLIN_SERVICE = "Add Kotlin Service to manifest";
+    private static final String MENU_REMOVE_SERVICE = "Remove Service from manifest";
 
     private static final String ACTIVITY_TEMPLATE = """
             package %s;
@@ -70,20 +77,6 @@ public class ManageJavaActivity extends BaseAppCompatActivity {
             
             public class %s {
                \s
-            }
-            """;
-
-    private static final String KT_ACTIVITY_TEMPLATE = """
-            package %s
-            
-            import android.app.Activity
-            import android.os.Bundle
-            
-            class %s : Activity() {
-            
-                override fun onCreate(savedInstanceState: Bundle?) {
-                    super.onCreate(savedInstanceState)
-                }
             }
             """;
 
@@ -111,7 +104,6 @@ public class ManageJavaActivity extends BaseAppCompatActivity {
         setContentView(binding.getRoot());
 
         sc_id = getIntent().getStringExtra("sc_id");
-        Helper.fixFileprovider();
         setupUI();
         frc = new FileResConfig(sc_id);
         fpu = new FilePathUtil();
@@ -120,9 +112,9 @@ public class ManageJavaActivity extends BaseAppCompatActivity {
     }
 
     @Override
-    public void onBackPressed() {
+    protected void handleBackPressed() {
         if (Objects.equals(Uri.parse(current_path).getPath(), Uri.parse(fpu.getPathJava(sc_id)).getPath())) {
-            super.onBackPressed();
+            super.handleBackPressed();
         } else {
             current_path = current_path.substring(0, current_path.lastIndexOf("/"));
             refresh();
@@ -131,7 +123,7 @@ public class ManageJavaActivity extends BaseAppCompatActivity {
 
     private void setupUI() {
         binding.topAppBar.setNavigationOnClickListener(Helper.getBackPressedClickListener(this));
-        binding.topAppBar.setTitle("Java/Kotlin Manager");
+        binding.topAppBar.setTitle("Kotlin/Java Manager");
         binding.showOptionsButton.setOnClickListener(view -> hideShowOptionsButton(false));
         binding.closeButton.setOnClickListener(view -> hideShowOptionsButton(true));
         binding.createNewButton.setOnClickListener(v -> {
@@ -179,8 +171,8 @@ public class ManageJavaActivity extends BaseAppCompatActivity {
 
         var dialog = new MaterialAlertDialogBuilder(this)
                 .setView(dialogBinding.getRoot())
-                .setTitle("Create new")
-                .setMessage("File extension will be added automatically based on the file type you select")
+                .setTitle("Create new Kotlin/Java file")
+                .setMessage("Kotlin is the recommended default. File extension will be added automatically based on the file type you select.")
                 .setNegativeButton("Cancel", (dialogInterface, i) -> dialogInterface.dismiss())
                 .setPositiveButton("Create", null)
                 .create();
@@ -212,7 +204,7 @@ public class ManageJavaActivity extends BaseAppCompatActivity {
                     newFileContent = String.format(KT_CLASS_TEMPLATE, packageName, name);
                     extension = ".kt";
                 } else if (checkedChipId == R.id.chip_kotlin_activity) {
-                    newFileContent = String.format(KT_ACTIVITY_TEMPLATE, packageName, name);
+                    newFileContent = KotlinActivityGenerator.generateEmptyActivity(packageName, name);
                     extension = ".kt";
                 } else if (checkedChipId == R.id.chip_folder) {
                     FileUtil.makeDir(new File(current_path, name).getAbsolutePath());
@@ -241,6 +233,7 @@ public class ManageJavaActivity extends BaseAppCompatActivity {
             dialogBinding.chipJavaActivity.setVisibility(View.VISIBLE);
             dialogBinding.chipKotlinClass.setVisibility(View.VISIBLE);
             dialogBinding.chipKotlinActivity.setVisibility(View.VISIBLE);
+            dialogBinding.chipKotlinClass.setChecked(true);
         });
 
         dialog.show();
@@ -422,7 +415,7 @@ public class ManageJavaActivity extends BaseAppCompatActivity {
 
             Matcher m = Pattern.compile(PACKAGE_DECL_REGEX).matcher(readFile);
             if (m.find()) {
-                return m.group(1) + "." + getFileNameWoExt(position);
+                return m.group(1).trim() + "." + getFileNameWoExt(position);
             }
 
             return getFileNameWoExt(position);
@@ -470,18 +463,19 @@ public class ManageJavaActivity extends BaseAppCompatActivity {
 
             boolean isActivityInManifest = frc.getJavaManifestList().contains(getFullName(position));
             boolean isServiceInManifest = frc.getServiceManifestList().contains(getFullName(position));
+            boolean isKotlinFile = getFileName(position).endsWith(".kt");
 
             if (!isFolder(position)) {
                 if (isActivityInManifest) {
-                    popupMenuMenu.add("Remove Activity from manifest");
+                    popupMenuMenu.add(MENU_REMOVE_ACTIVITY);
                 } else if (!isServiceInManifest) {
-                    popupMenuMenu.add("Add as Activity to manifest");
+                    popupMenuMenu.add(isKotlinFile ? MENU_ADD_KOTLIN_ACTIVITY : MENU_ADD_JAVA_ACTIVITY);
                 }
 
                 if (isServiceInManifest) {
-                    popupMenuMenu.add("Remove Service from manifest");
+                    popupMenuMenu.add(MENU_REMOVE_SERVICE);
                 } else if (!isActivityInManifest) {
-                    popupMenuMenu.add("Add as Service to manifest");
+                    popupMenuMenu.add(isKotlinFile ? MENU_ADD_KOTLIN_SERVICE : MENU_ADD_JAVA_SERVICE);
                 }
 
                 popupMenuMenu.add("Edit");
@@ -493,12 +487,12 @@ public class ManageJavaActivity extends BaseAppCompatActivity {
 
             popupMenu.setOnMenuItemClickListener(item -> {
                 switch (item.getTitle().toString()) {
-                    case "Add as Activity to manifest" -> {
+                    case MENU_ADD_JAVA_ACTIVITY, MENU_ADD_KOTLIN_ACTIVITY -> {
                         frc.getJavaManifestList().add(getFullName(position));
                         FileUtil.writeFile(fpu.getManifestJava(sc_id), new Gson().toJson(frc.listJavaManifest));
                         SketchwareUtil.toast("Successfully added " + getFileNameWoExt(position) + " as Activity to AndroidManifest");
                     }
-                    case "Remove Activity from manifest" -> {
+                    case MENU_REMOVE_ACTIVITY -> {
                         if (frc.getJavaManifestList().remove(getFullName(position))) {
                             FileUtil.writeFile(fpu.getManifestJava(sc_id), new Gson().toJson(frc.listJavaManifest));
                             SketchwareUtil.toast("Successfully removed Activity " + getFileNameWoExt(position) + " from AndroidManifest");
@@ -506,12 +500,12 @@ public class ManageJavaActivity extends BaseAppCompatActivity {
                             SketchwareUtil.toast("Activity was not defined in AndroidManifest.");
                         }
                     }
-                    case "Add as Service to manifest" -> {
+                    case MENU_ADD_JAVA_SERVICE, MENU_ADD_KOTLIN_SERVICE -> {
                         frc.getServiceManifestList().add(getFullName(position));
                         FileUtil.writeFile(fpu.getManifestService(sc_id), new Gson().toJson(frc.listServiceManifest));
                         SketchwareUtil.toast("Successfully added " + getFileNameWoExt(position) + " as Service to AndroidManifest");
                     }
-                    case "Remove Service from manifest" -> {
+                    case MENU_REMOVE_SERVICE -> {
                         if (frc.getServiceManifestList().remove(getFullName(position))) {
                             FileUtil.writeFile(fpu.getManifestService(sc_id), new Gson().toJson(frc.listServiceManifest));
                             SketchwareUtil.toast("Successfully removed Service " + getFileNameWoExt(position) + " from AndroidManifest");
@@ -521,8 +515,11 @@ public class ManageJavaActivity extends BaseAppCompatActivity {
                     }
                     case "Edit" -> goEditFile(position);
                     case "Edit with..." -> {
-                        Intent launchIntent = new Intent(Intent.ACTION_VIEW);
-                        launchIntent.setDataAndType(Uri.fromFile(new File(getItem(position))), "text/plain");
+                        Intent launchIntent = Helper.createViewFileIntent(
+                                ManageJavaActivity.this,
+                                new File(getItem(position)),
+                                "text/plain"
+                        );
                         startActivity(launchIntent);
                     }
                     case "Rename" -> showRenameDialog(position);

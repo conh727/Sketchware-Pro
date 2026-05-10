@@ -33,7 +33,7 @@ public class ComponentExtraCode {
             }
             return;
         }
-        if (str.contains("extends AsyncTask<String, Integer, String>")) {
+        if (str.contains("SketchwareAsyncTaskBase")) {
             String temp = hx.k;
             if (temp.isEmpty()) {
                 hx.k = str;

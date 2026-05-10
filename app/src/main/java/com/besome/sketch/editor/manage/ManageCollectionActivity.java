@@ -46,6 +46,7 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Objects;
+import java.util.Locale;
 
 import a.a.a.Mp;
 import a.a.a.Np;
@@ -353,7 +354,7 @@ public class ManageCollectionActivity extends BaseAppCompatActivity implements V
         getSupportActionBar().setDisplayShowTitleEnabled(true);
         toolbar.setNavigationOnClickListener(v -> {
             if (!mB.a()) {
-                onBackPressed();
+                getOnBackPressedDispatcher().onBackPressed();
             }
         });
 
@@ -396,7 +397,7 @@ public class ManageCollectionActivity extends BaseAppCompatActivity implements V
     }
 
     @Override
-    public void onBackPressed() {
+    protected void handleBackPressed() {
         if (selectingToBeDeletedItems) {
             changeDeletingItemsState(false);
         } else {
@@ -405,7 +406,7 @@ public class ManageCollectionActivity extends BaseAppCompatActivity implements V
                 finish();
             }
 
-            super.onBackPressed();
+            super.handleBackPressed();
         }
     }
 
@@ -699,8 +700,8 @@ public class ManageCollectionActivity extends BaseAppCompatActivity implements V
             int soundPositionInS = bean.curSoundPosition / 1000;
 
             int totalSoundDurationInS = bean.totalSoundDuration / 1000;
-            holder.currentPosition.setText(String.format("%d:%02d", soundPositionInS / 60, soundPositionInS % 60));
-            holder.totalDuration.setText(String.format("%d:%02d", totalSoundDurationInS / 60, totalSoundDurationInS % 60));
+            holder.currentPosition.setText(String.format(Locale.ROOT, "%d:%02d", soundPositionInS / 60, soundPositionInS % 60));
+            holder.totalDuration.setText(String.format(Locale.ROOT, "%d:%02d", totalSoundDurationInS / 60, totalSoundDurationInS % 60));
             holder.checkBox.setChecked(bean.isSelected);
             holder.name.setText(bean.resName);
             boolean playing = position == soundPlayer.getNowPlayingPosition() && soundPlayer.isPlaying();

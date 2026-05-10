@@ -143,13 +143,13 @@ public class ManageNativelibsActivity extends BaseAppCompatActivity implements V
     }
 
     @Override
-    public void onBackPressed() {
+    protected void handleBackPressed() {
         nativeLibrariesPath = nativeLibrariesPath.substring(0, nativeLibrariesPath.lastIndexOf("/"));
         if (nativeLibrariesPath.contains("native_libs")) {
             handleAdapter(nativeLibrariesPath);
             handleFab();
         } else {
-            super.onBackPressed();
+            super.handleBackPressed();
         }
     }
 
@@ -239,7 +239,7 @@ public class ManageNativelibsActivity extends BaseAppCompatActivity implements V
             public void onFilesSelected(@NotNull List<? extends File> files) {
                 for (File file : files) {
                     try {
-                        FileUtil.copyDirectory(file, new File(nativeLibrariesPath + File.separator + Uri.fromFile(file).getLastPathSegment()));
+                        FileUtil.copyDirectory(file, new File(nativeLibrariesPath + File.separator + file.getName()));
                     } catch (IOException e) {
                         SketchwareUtil.toastError("Couldn't import library! [" + e.getMessage() + "]");
                     }

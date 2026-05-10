@@ -29,6 +29,7 @@ import java.io.File;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Locale;
 
 import a.a.a.Kw;
 import a.a.a.jC;
@@ -185,7 +186,7 @@ public class PropertyResourceItem extends RelativeLayout implements View.OnClick
             @Override public void beforeTextChanged(CharSequence s, int st, int c, int a) {}
             @Override public void onTextChanged(CharSequence s, int st, int b, int c) {}
             @Override public void afterTextChanged(Editable s) {
-                adapter.filter(s.toString().toLowerCase());
+                adapter.filter(s.toString().toLowerCase(Locale.ROOT));
             }
         });
 
@@ -257,7 +258,7 @@ public class PropertyResourceItem extends RelativeLayout implements View.OnClick
         public void filter(String query) {
             filteredImages.clear();
             for (String s : allImages) {
-                if (s.toLowerCase().contains(query)) {
+                if (s.toLowerCase(Locale.ROOT).contains(query)) {
                     filteredImages.add(s);
                 }
             }

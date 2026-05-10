@@ -11,9 +11,9 @@ sora-editor = "0.23.5"
 bundletool = "1.18.2"
 cardview = "1.0.0"
 circleimageview = "3.1.0"
-coil = "2.0.0"
-coilCompose = "2.0.0"
-coilSvg = "2.0.0"
+coil = "2.7.0"
+coilCompose = "2.7.0"
+coilSvg = "2.7.0"
 markwon = "4.6.2"
 coreSplashscreen = "1.0.1"
 libsu = "5.0.4"
@@ -29,9 +29,11 @@ hilt = "2.57.2"
 hiltNavigationCompose = "1.3.0"
 insetter = "0.6.1"
 javaparserSymbolSolver = "3.25.3"
+junit = "4.13.2"
 kotlincForSketchware = "2.1.21_rc3"
 kotlin = "2.1.21"
 kotlinCompiler = "2.1.21"
+ksp = "2.1.21-2.0.2"
 lifecycle = "2.10.0"
 lottie = "6.6.7"
 material = "1.14.0-alpha05"
@@ -40,7 +42,7 @@ okhttp = "4.12.0"
 okio = "3.16.0"
 preference = "1.2.1"
 proguardCore = "9.0.2"
-protobufJava = "3.19.2"
+protobufJava = "4.29.0"
 r8 = "8.13.19"
 recyclerview = "1.4.0"
 room = "2.8.4"
@@ -105,6 +107,7 @@ glide = { module = "com.github.bumptech.glide:glide", version.ref = "glide" }
 insetter = { module = "dev.chrisbanes.insetter:insetter", version.ref = "insetter" }
 
 javaparser-symbol-solver = { module = "com.github.javaparser:javaparser-symbol-solver-core", version.ref = "javaparserSymbolSolver" }
+junit = { module = "junit:junit", version.ref = "junit" }
 libsu = { module = "com.github.topjohnwu.libsu:core", version.ref = "libsu" }
 dependencyresolver = { module = "com.github.Cosmic-Ide:DependencyResolver", version.ref = "dependencyresolver" }
 filepicker = { module = "com.github.PranavPurwar:filepicker", version.ref = "filepicker" }
@@ -163,3 +166,4 @@ hilt = { id = "com.google.dagger.hilt.android", version.ref = "hilt" }
 kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 kotlin-kapt = { id = "org.jetbrains.kotlin.kapt", version.ref = "kotlin" }
+kotlin-ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }

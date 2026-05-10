@@ -40,6 +40,7 @@ import java.util.Objects;
 
 import a.a.a.DB;
 import a.a.a.GB;
+import dagger.hilt.android.AndroidEntryPoint;
 import mod.hey.studios.project.backup.BackupFactory;
 import mod.hey.studios.project.backup.BackupRestoreManager;
 import mod.hey.studios.util.Helper;
@@ -51,11 +52,13 @@ import pro.sketchware.activities.main.fragments.projects.ProjectsFragment;
 import pro.sketchware.activities.main.fragments.projects_store.ProjectsStoreFragment;
 import pro.sketchware.databinding.MainBinding;
 import pro.sketchware.lib.base.BottomSheetDialogView;
+import pro.sketchware.storage.StorageMigrationHelper;
 import pro.sketchware.utility.DataResetter;
 import pro.sketchware.utility.FileUtil;
 import pro.sketchware.utility.SketchwareUtil;
 import pro.sketchware.utility.UI;
 
+@AndroidEntryPoint
 public class MainActivity extends BasePermissionAppCompatActivity {
     private static final String PROJECTS_FRAGMENT_TAG = "projects_fragment";
     private static final String PROJECTS_STORE_FRAGMENT_TAG = "projects_store_fragment";
@@ -209,6 +212,7 @@ public class MainActivity extends BasePermissionAppCompatActivity {
         if (hasStorageAccess) {
             allFilesAccessCheck();
         }
+        runStorageMigration();
 
         if (Intent.ACTION_VIEW.equals(getIntent().getAction())) {
             Uri data = getIntent().getData();
@@ -405,6 +409,7 @@ public class MainActivity extends BasePermissionAppCompatActivity {
         if (isStoragePermissionGranted() && storageAccessDenied != null && storageAccessDenied.isShown()) {
             storageAccessDenied.dismiss();
         }
+        runStorageMigration();
         Bundle bundle = new Bundle();
         bundle.putString(FirebaseAnalytics.Param.SCREEN_NAME, "MainActivity");
         bundle.putString(FirebaseAnalytics.Param.SCREEN_CLASS, "MainActivity");
@@ -438,6 +443,30 @@ public class MainActivity extends BasePermissionAppCompatActivity {
                 dialog.show();
             }
         }
+    }
+
+    private void runStorageMigration() {
+        StorageMigrationHelper.migrateIfNeeded(this, result -> {
+            switch (result.status) {
+                case MIGRATED -> {
+                    Log.i("MainActivity", "Migrated legacy storage data to "
+                            + result.scopedRoot.getAbsolutePath()
+                            + ": copied=" + result.copiedFiles
+                            + ", skipped=" + result.skippedFiles
+                            + ", bytes=" + result.copiedBytes);
+                    if (result.copiedFiles > 0) {
+                        SketchwareUtil.toast("Legacy Sketchware data migrated to app storage.");
+                    }
+                    if (activeFragment instanceof ProjectsFragment) {
+                        projectsFragment.refreshProjectsList();
+                    }
+                }
+                case FAILED -> Log.w("MainActivity", "Storage migration incomplete: " + result.message);
+                case NEEDS_STORAGE_ACCESS -> Log.i("MainActivity", "Storage migration pending until legacy storage is readable.");
+                default -> {
+                }
+            }
+        });
     }
 
     private void showNoticeNeedStorageAccess() {

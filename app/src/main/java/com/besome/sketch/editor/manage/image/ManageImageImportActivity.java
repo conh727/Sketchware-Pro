@@ -25,6 +25,7 @@ import com.bumptech.glide.Glide;
 import com.bumptech.glide.request.target.BitmapImageViewTarget;
 
 import java.util.ArrayList;
+import java.util.Locale;
 
 import a.a.a.QB;
 import a.a.a.bB;
@@ -90,9 +91,9 @@ public class ManageImageImportActivity extends BaseAppCompatActivity implements 
     }
 
     @Override
-    public void onBackPressed() {
+    protected void handleBackPressed() {
         setResult(RESULT_OK);
-        super.onBackPressed();
+        super.handleBackPressed();
     }
 
     @Override
@@ -108,7 +109,7 @@ public class ManageImageImportActivity extends BaseAppCompatActivity implements 
                         finish();
                     }
                 } else {
-                    onBackPressed();
+                    getOnBackPressedDispatcher().onBackPressed();
                 }
             } else {
                 String name = Helper.getText(ed_input_edittext);
@@ -146,7 +147,7 @@ public class ManageImageImportActivity extends BaseAppCompatActivity implements 
         tv_currentnum = findViewById(R.id.tv_currentnum);
         TextView tv_totalnum = findViewById(R.id.tv_totalnum);
         TextView tv_sendbtn = findViewById(R.id.tv_sendbtn);
-        tv_sendbtn.setText(getString(R.string.common_word_import).toUpperCase());
+        tv_sendbtn.setText(getString(R.string.common_word_import).toUpperCase(Locale.ROOT));
         tv_sendbtn.setOnClickListener(this);
         TextView tv_samename = findViewById(R.id.tv_samename);
         tv_samename.setText(getString(R.string.design_manager_image_title_apply_same_naming));

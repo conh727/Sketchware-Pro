@@ -50,12 +50,12 @@ public class ManageCompatActivity extends BaseAppCompatActivity implements View.
     }
 
     @Override
-    public void onBackPressed() {
+    protected void handleBackPressed() {
         compatLibraryBean.useYn = binding.libSwitch.isChecked() ? "Y" : "N";
         Intent intent = new Intent();
         intent.putExtra("compat", compatLibraryBean);
         setResult(RESULT_OK, intent);
-        super.onBackPressed();
+        super.handleBackPressed();
     }
 
     @Override
@@ -89,7 +89,7 @@ public class ManageCompatActivity extends BaseAppCompatActivity implements View.
         setSupportActionBar(binding.toolbar);
         getSupportActionBar().setDisplayHomeAsUpEnabled(true);
         getSupportActionBar().setDisplayShowTitleEnabled(true);
-        binding.toolbar.setNavigationOnClickListener(v -> onBackPressed());
+        binding.toolbar.setNavigationOnClickListener(v -> getOnBackPressedDispatcher().onBackPressed());
 
         compatLibraryBean = getIntent().getParcelableExtra("compat");
         firebaseLibraryBean = getIntent().getParcelableExtra("firebase");

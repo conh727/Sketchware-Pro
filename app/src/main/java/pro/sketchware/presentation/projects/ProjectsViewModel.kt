@@ -1,16 +1,19 @@
 package pro.sketchware.presentation.projects
 
-import android.app.Application
-import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import pro.sketchware.data.projects.SketchwareProjectRepository
+import javax.inject.Inject
 
-class ProjectsViewModel(application: Application) : AndroidViewModel(application) {
-    private val repository = SketchwareProjectRepository(application)
+@HiltViewModel
+class ProjectsViewModel @Inject constructor(
+    private val repository: SketchwareProjectRepository
+) : ViewModel() {
     private val mutableUiState = MutableStateFlow(
         ProjectsUiState(sortValue = repository.getSortValue())
     )

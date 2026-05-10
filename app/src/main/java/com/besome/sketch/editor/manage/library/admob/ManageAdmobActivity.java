@@ -150,10 +150,10 @@ public class ManageAdmobActivity extends BaseAppCompatActivity implements View.O
     }
 
     @Override
-    public void onBackPressed() {
+    protected void handleBackPressed() {
         getIntent().putExtra("admob", admobLibraryBean);
         setResult(RESULT_OK, getIntent());
-        super.onBackPressed();
+        super.handleBackPressed();
     }
 
     @Override
@@ -195,7 +195,7 @@ public class ManageAdmobActivity extends BaseAppCompatActivity implements View.O
         getSupportActionBar().setTitle(Helper.getResString(R.string.design_library_admob_title_admob_manager));
         getSupportActionBar().setDisplayHomeAsUpEnabled(true);
         getSupportActionBar().setDisplayShowTitleEnabled(true);
-        binding.toolbar.setNavigationOnClickListener(v -> onBackPressed());
+        binding.toolbar.setNavigationOnClickListener(v -> getOnBackPressedDispatcher().onBackPressed());
 
         A = new DB(getApplicationContext(), "P1");
         admobLibraryBean = getIntent().getParcelableExtra("admob");

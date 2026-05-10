@@ -46,6 +46,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
+import java.util.Locale;
 
 import mod.hey.studios.moreblock.ReturnMoreblockManager;
 import mod.hey.studios.moreblock.importer.MoreblockImporterDialog;
@@ -557,7 +558,7 @@ public class rs extends qA implements View.OnClickListener, MoreblockImporterDia
         }
 
         public void filterEvents(String query) {
-            searchQuery = query.toLowerCase().trim();
+            searchQuery = query.toLowerCase(Locale.ROOT).trim();
             applyFilterAndSort();
         }
 
@@ -584,8 +585,8 @@ public class rs extends qA implements View.OnClickListener, MoreblockImporterDia
 
             if (!searchQuery.isEmpty()) {
                 for (EventBean event : currentCategoryEvents) {
-                    String eventName = event.eventName.toLowerCase();
-                    String targetId = event.targetId.toLowerCase();
+                    String eventName = event.eventName.toLowerCase(Locale.ROOT);
+                    String targetId = event.targetId.toLowerCase(Locale.ROOT);
                     if (eventName.contains(searchQuery) || targetId.contains(searchQuery)) {
                         filteredEvents.add(event);
                     }

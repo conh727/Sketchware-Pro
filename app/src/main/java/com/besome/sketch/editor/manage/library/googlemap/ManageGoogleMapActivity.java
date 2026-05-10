@@ -69,7 +69,7 @@ public class ManageGoogleMapActivity extends BaseAppCompatActivity implements Vi
     }
 
     @Override
-    public void onBackPressed() {
+    protected void handleBackPressed() {
         Intent intent = new Intent();
         googleMapLibraryBean.useYn = libSwitch.isChecked() ? "Y" : "N";
         googleMapLibraryBean.data = Helper.getText(editApiKey);
@@ -78,7 +78,7 @@ public class ManageGoogleMapActivity extends BaseAppCompatActivity implements Vi
         if (Helper.getText(editApiKey).isEmpty() && libSwitch.isChecked()) {
             bB.a(getApplicationContext(), "Api key can't be empty!", Toast.LENGTH_SHORT).show();
         } else {
-            super.onBackPressed();
+            super.handleBackPressed();
         }
     }
 
@@ -121,7 +121,7 @@ public class ManageGoogleMapActivity extends BaseAppCompatActivity implements Vi
         getSupportActionBar().setTitle("GoogleMap Settings");
         getSupportActionBar().setDisplayHomeAsUpEnabled(true);
         getSupportActionBar().setDisplayShowTitleEnabled(true);
-        toolbar.setNavigationOnClickListener(v -> onBackPressed());
+        toolbar.setNavigationOnClickListener(v -> getOnBackPressedDispatcher().onBackPressed());
         LinearLayout switchLayout = findViewById(R.id.layout_switch);
         switchLayout.setOnClickListener(this);
         libSwitch = findViewById(R.id.lib_switch);

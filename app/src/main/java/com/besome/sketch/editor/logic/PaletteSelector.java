@@ -18,6 +18,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.Executors;
+import java.util.Locale;
 
 import a.a.a.Vs;
 import mod.hey.studios.util.Helper;
@@ -102,7 +103,7 @@ public class PaletteSelector extends RecyclerView {
     }
 
     public boolean matchesSearch(String title) {
-        return searchValue.isEmpty() || title.toLowerCase().contains(searchValue.toLowerCase());
+        return searchValue.isEmpty() || title.toLowerCase(Locale.ROOT).contains(searchValue.toLowerCase(Locale.ROOT));
     }
 
     public void showSearchDialog() {
@@ -127,9 +128,9 @@ public class PaletteSelector extends RecyclerView {
     }
 
     private boolean canSearch(String query) {
-        String trimmedQuery = query.trim().toLowerCase();
+        String trimmedQuery = query.trim().toLowerCase(Locale.ROOT);
         return allPalettes.stream().anyMatch(palette -> {
-            String title = palette.text().toLowerCase();
+            String title = palette.text().toLowerCase(Locale.ROOT);
             return title.contains(trimmedQuery);
         });
     }

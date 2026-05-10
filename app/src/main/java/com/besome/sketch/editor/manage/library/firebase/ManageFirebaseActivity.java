@@ -129,10 +129,10 @@ public class ManageFirebaseActivity extends BaseAppCompatActivity implements Vie
     }
 
     @Override
-    public void onBackPressed() {
+    protected void handleBackPressed() {
         getIntent().putExtra("firebase", firebaseLibraryBean);
         setResult(RESULT_OK, getIntent());
-        super.onBackPressed();
+        super.handleBackPressed();
     }
 
     @Override
@@ -170,7 +170,7 @@ public class ManageFirebaseActivity extends BaseAppCompatActivity implements Vie
         getSupportActionBar().setTitle(Helper.getResString(R.string.design_library_firebase_title_firebase_manager));
         getSupportActionBar().setDisplayHomeAsUpEnabled(true);
         getSupportActionBar().setDisplayShowTitleEnabled(true);
-        toolbar.setNavigationOnClickListener(v -> onBackPressed());
+        toolbar.setNavigationOnClickListener(v -> getOnBackPressedDispatcher().onBackPressed());
 
         s = new DB(getApplicationContext(), "P1");
         firebaseLibraryBean = getIntent().getParcelableExtra("firebase");

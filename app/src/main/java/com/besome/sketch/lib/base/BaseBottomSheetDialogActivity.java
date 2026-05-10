@@ -139,8 +139,8 @@ public class BaseBottomSheetDialogActivity extends BaseAppCompatActivity {
     }
 
     @Override
-    public void onBackPressed() {
-        super.onBackPressed();
+    protected void handleBackPressed() {
+        super.handleBackPressed();
         finish();
     }
 }

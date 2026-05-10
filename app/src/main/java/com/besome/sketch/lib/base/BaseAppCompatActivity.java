@@ -7,12 +7,12 @@ import android.content.DialogInterface.OnCancelListener;
 import android.graphics.Color;
 import android.os.Build;
 import android.os.Bundle;
-import android.os.Environment;
 import android.view.Menu;
 import android.view.MenuItem;
 import android.view.View;
 
 import androidx.activity.EdgeToEdge;
+import androidx.activity.OnBackPressedCallback;
 import androidx.activity.SystemBarStyle;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
@@ -39,6 +39,7 @@ public abstract class BaseAppCompatActivity extends AppCompatActivity {
     protected ProgressDialog progressDialog;
     private LoadingDialog lottieDialog;
     private ArrayList<MA> taskList;
+    private OnBackPressedCallback legacyBackPressedCallback;
 
     @Override
     protected void attachBaseContext(Context newBase) {
@@ -100,7 +101,7 @@ public abstract class BaseAppCompatActivity extends AppCompatActivity {
 
     public boolean isStoragePermissionGranted() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            return Environment.isExternalStorageManager();
+            return true;
         }
         return ContextCompat.checkSelfPermission(this, Manifest.permission.WRITE_EXTERNAL_STORAGE) == 0 && ContextCompat.checkSelfPermission(this, Manifest.permission.READ_EXTERNAL_STORAGE) == 0;
     }
@@ -124,6 +125,13 @@ public abstract class BaseAppCompatActivity extends AppCompatActivity {
         lC.a(getApplicationContext(), false);
         progressDialog = new ProgressDialog(this);
         mAnalytics = FirebaseAnalytics.getInstance(this);
+        legacyBackPressedCallback = new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                handleBackPressed();
+            }
+        };
+        getOnBackPressedDispatcher().addCallback(this, legacyBackPressedCallback);
     }
 
     @Override
@@ -178,6 +186,24 @@ public abstract class BaseAppCompatActivity extends AppCompatActivity {
         EdgeToEdge.enable(this, systemBarStyle);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             getWindow().setNavigationBarContrastEnforced(false);
+        }
+    }
+
+    protected void handleBackPressed() {
+        dispatchDefaultBackPressed();
+    }
+
+    protected final void dispatchDefaultBackPressed() {
+        if (legacyBackPressedCallback == null) {
+            finish();
+            return;
+        }
+
+        legacyBackPressedCallback.setEnabled(false);
+        try {
+            getOnBackPressedDispatcher().onBackPressed();
+        } finally {
+            legacyBackPressedCallback.setEnabled(true);
         }
     }
 }
